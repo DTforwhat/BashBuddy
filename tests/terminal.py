@@ -138,8 +138,15 @@ def run(array):
             assert b'\x1b[JPRE:fail' in command('echo fail >&2')
             assert ERASE in command('')
             assert b'PRE:' not in command('')
-            send('aborted\x03')
-            assert ERASE in until()
+            # Readline can echo PS1 again during SIGINT handling. Wait for
+            # the typed text, then for cleanup followed by the new prompt.
+            send('aborted')
+            until(b'aborted')
+            send('\x03')
+            out = until(ERASE)
+            if DOCK not in out.split(ERASE, 1)[1]:
+                out += until()
+            assert out.index(ERASE) < out.rindex(DOCK), repr(out)
             send('printf "dock=%s" ' + 'x'*125 + 'a\x7fb\n')
             assert b'dock=' + b'x'*125 + b'b' in until()
             send('\x1b[A\n')

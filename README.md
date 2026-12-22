@@ -4,7 +4,7 @@
 
 <h1 align="center">BashBuddy</h1>
 <p align="center"><strong>A little orange kitten for your Bash prompt.</strong></p>
-<p align="center">Bash 4.4+ for dock · One script · No tmux · No background process</p>
+<p align="center">Bash 4.2+ · One script · No tmux · No background process</p>
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#where-mochi-sits">Layouts</a> &nbsp; · &nbsp;
@@ -16,7 +16,7 @@ Mochi is a forever kitten. Share a snack, catch a high five, or keep working whi
 
 ## Quick start
 
-In an interactive **Bash 4.4+** shell, run
+In an interactive **Bash 4.2+** shell, run
 
 ```bash
 git clone https://github.com/DTforwhat/BashBuddy.git "$HOME/BashBuddy"
@@ -96,7 +96,8 @@ If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fie
 
 - **No kitten?** Check `echo "$BASH_VERSION"` and source the file in Bash, not `sh`. Put the source line after any theme that replaces `PROMPT_COMMAND`.
 - **Small window?** Dock needs at least 42 columns and 8 rows. Side and mini need 42 × 16. Smaller windows fall back to inline. The prompt pet hides below 28 columns. Play mode needs at least 42 × 12.
-- **Usual prompt missing?** Dock temporarily replaces `PS1` and prepends cleanup to `PS0`. Run `bashbuddy off` to restore them. Bash 4.2–4.3 and shells with `promptvars` disabled use inline mode in place of dock.
+- **Usual prompt missing?** Dock temporarily replaces `PS1`. Run `bashbuddy off` to restore your prompt.
+- **Dock shows a tiny face?** Bash 4.2 and 4.3 use a one-shot `DEBUG` trap to clear the frame. If you already have a `DEBUG` trap, BashBuddy leaves it in place and switches to inline. Bash 4.4+ uses `PS0` and requires `promptvars` (on by default).
 - **Window resized?** The dock redraws at the next prompt. Press Enter once after resizing. A drastic reduction in window size can push parts of the old frame beyond the visible screen before Bash can erase them.
 - **Misaligned pixels?** Use a UTF-8 locale, a 256-color terminal and a monospace font with single-cell block characters. Set `NO_COLOR=1` for plain-text prompts. Dock then falls back to inline.
 - **Save error?** Check that the journal is a readable regular file owned by your user. BashBuddy refuses symbolic links and does not run save data as code.

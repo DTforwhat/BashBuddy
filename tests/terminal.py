@@ -27,7 +27,7 @@ def run(array):
             if os.getenv('TEST_BASH42'):
                 os.execvp('docker', ['docker', 'run', '--rm', '-it', '--network=none',
                     '-v', os.getcwd()+':/work:ro', '-w', '/work', '-e', 'HOME=/tmp',
-                    '-e', 'PS1', '-e', 'TERM', '-e', 'LC_ALL', '-e', 'HISTFILE',
+                    '-e', 'USER', '-e', 'PS1', '-e', 'TERM', '-e', 'LC_ALL', '-e', 'HISTFILE',
                     'bash:4.2', 'timeout', '-s', 'KILL', '35', 'bash', '--noprofile', '--norc', '-i'])
             os.execlp('bash', 'bash', '--noprofile', '--norc', '-i')
 
@@ -118,11 +118,10 @@ def run(array):
             assert out.count(b'\x1b[49G') == 5, repr(out)
             out = command('BASHBUDDY_TAIL=off')
             assert b'\x1b[5;38;5;' not in out
+            legacy = b'legacy=1' in command('printf "legacy=%d" "$((1-__bb_has_ps0))"')
             if os.getenv('TEST_BASH42'):
-                # No PS0 before Bash 4.4. Preserve all other layouts.
-                assert '▟'.encode() in command('bashbuddy dock')
-                command('bashbuddy off')
-                return
+                assert legacy
+            before = b'' if legacy else b'PRE:'
             prompt = DOCK
             out = command('cd "$HOME"; mkdir -p BashBuddy; cd BashBuddy; PS0="PRE:"; bashbuddy dock')
             assert b'\x1b[27;28r\x1b[23;1H' in out, repr(out)
@@ -134,8 +133,12 @@ def run(array):
             assert '╯'.encode() in lower and DEFAULT not in lower
             assert b'tester' not in lower and b'BashBuddy' not in lower
             out = command('printf "END_OF_OUTPUT"')
-            assert ERASE+b'\r\x1b[JPRE:END_OF_OUTPUT' in out, repr(out)
-            assert b'\x1b[JPRE:fail' in command('echo fail >&2')
+            assert ERASE+b'\r\x1b[J'+before+b'END_OF_OUTPUT' in out, repr(out)
+            assert b'\x1b[J'+before+b'fail' in command('echo fail >&2')
+            out = command('printf ONE; printf TWO')
+            assert out.count(ERASE) == 1 and b'ONETWO' in out, repr(out)
+            command('false')
+            assert b'code=1' in command('printf "code=%s" "$?"')
             assert ERASE in command('')
             assert b'PRE:' not in command('')
             # Readline can echo PS1 again during SIGINT handling. Wait for
@@ -168,7 +171,16 @@ def run(array):
             prompt = DEFAULT
             out = command('bashbuddy off')
             assert b'\x1b[27;28r' not in out and DOCK not in out
-            assert b'PRE:original' in command('echo original')
+            assert b'old=PRE:' in command('printf "old=%s" "$PS0"')
+            if legacy:
+                assert b'__bb_close' not in command('trap -p DEBUG')
+                out = command("trap ':' DEBUG; bashbuddy dock")
+                assert '▟'.encode() in out and DOCK not in out, repr(out)
+                command('bashbuddy off')
+                assert b"trap -- ':' DEBUG" in command('trap -p DEBUG')
+                command('trap - DEBUG')
+            else:
+                assert b'PRE:original' in command('echo original')
             assert b'__bb_close' not in command('trap -p EXIT')
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)

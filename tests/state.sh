@@ -42,12 +42,16 @@ check_window() {
     for line in "${art[@]}"; do [[ $line =~ ^[.owk]{28}$ ]]; done
     # Regression checks for the two original missing cheek pixels.
     [[ ${art[8]:6:1} == o && ${art[8]:18:1} == o ]]
+    # All expressions leave a row of fur above both resting paws.
+    [[ ${art[7]:8:2} == oo && ${art[7]:15:2} == oo ]]
     [[ ${art[8]:15:2} == ww && ${art[9]:15:2} == ww ]]
     case $__bb_pose_id in
-        ask|five) [[ ${art[7]:8:2} == oo && ${art[6]:3:4} == woow ]] ;;
-        sleep) [[ ${art[7]:6:13} == ookkkwwwkkkoo && ${art[8]:11:3} == wkw ]] ;;
-        *) [[ ${art[7]:8:2} == ww && ${art[7]:15:2} == ww ]] ;;
+        ask|five) [[ ${art[8]:8:2} == oo && ${art[9]:8:2} == .. && ${art[6]:3:4} == woow ]] ;;
+        *) [[ ${art[8]:8:2} == ww && ${art[9]:8:2} == ww ]] ;;
     esac
+    if [[ $__bb_pose_id == sleep ]]; then
+        [[ ${art[6]:6:13} == ookkkwwwkkkoo && ${art[7]:11:3} == wkw ]]
+    fi
 }
 for mode in idle blink love sleep eat five ask oops; do
     __bb_pose_id=$mode

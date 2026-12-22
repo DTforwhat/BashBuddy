@@ -14,6 +14,7 @@ __bb_last=0
 __bb_frame=0
 __bb_mode=${__bb_mode:-inline}
 __bb_prefix=${__bb_prefix-}
+__bb_has_ps0=$((BASH_VERSINFO[0] > 4 || BASH_VERSINFO[1] >= 4))
 
 __bb_clock() {
     printf -v __bb_now '%(%s)T' -1
@@ -236,8 +237,7 @@ __bb_ink() {
     art[row]="${art[row]:0:col}$pixels${art[row]:col+${#pixels}}"
 }
 
-# Keep the original 13-pixel face. Fill both cheek corners on row 8
-# and move the paws to rows 7–9, flush with the dock.
+# Keep one row of orange fur between the eyes and the two-pixel paws.
 __bb_windowsill() {
     local speed=3
     art=(
@@ -248,7 +248,7 @@ __bb_windowsill() {
         '.......ooooooooooo..oo......'
         '.......ookoooookoo..oo......'
         '......oookowwwokoooooo..w...'
-        '......oowwowkwowwoooo.......'
+        '......ooooowkwooooooo.......'
         '......oowwowwwowwoo.........'
         '........ww.....ww...........'
     )
@@ -265,9 +265,7 @@ __bb_windowsill() {
             __bb_ink 3 6 ..oo.....oo..
             __bb_ink 4 6 ..ooooooooo..
             __bb_ink 5 6 .ooooooooooo.
-            __bb_ink 6 6 ooooooooooooo
-            __bb_ink 7 6 ookkkwwwkkkoo
-            __bb_ink 8 11 wkw ;;
+            __bb_ink 6 6 ookkkwwwkkkoo ;;
         love|five)
             speed=2
             __bb_ink 0 3 o.o
@@ -282,7 +280,6 @@ __bb_windowsill() {
         __bb_ink 5 3 .ww.
         __bb_ink 6 3 woow
         __bb_ink 7 3 .wwo
-        __bb_ink 7 8 oo
         __bb_ink 8 8 oo
         __bb_ink 9 8 ..
     fi
@@ -448,8 +445,6 @@ __bb_dock() {
     printf '\e[0;2;4;38;5;79m%*s\e[0;38;5;79m╯\e[0m\r' "$((cols-2))" ''
     __bb_saved_ps1=${PS1-} __bb_saved_ps0=${PS0-} __bb_had_ps0=${PS0+x}
     __bb_dock_ps1='\[\e[38;5;79m\]╰─\[\e[0m\] '
-    # Bash expands PS0 once after parsing the command, before any user code.
-    # Assignment distinguishes submission from Ctrl-C and an empty Return.
     __bb_submitted= __bb_width=$cols
     # xterm reflows the sprite rows (cols-4 cells) and rule (cols-1)
     # when narrowed. Compute the extra rows at submission, after SIGWINCH.
@@ -457,8 +452,13 @@ __bb_dock() {
     __bb_rise='COLUMNS > 0 ? 1 + 4 * ((__bb_width-5) / COLUMNS) + (__bb_width-2) / COLUMNS : 1'
     case ${TERM-} in screen*|tmux*) __bb_rise=1 ;; esac
     __bb_erase=$'\e[r\e8\e[B\e['
-    __bb_dock_ps0='${__bb_submitted:=$__bb_erase}$((__bb_rise))A\r\e[J'$__bb_saved_ps0
-    PS0=$__bb_dock_ps0 PS1=$__bb_dock_ps1
+    PS1=$__bb_dock_ps1
+    if (( __bb_has_ps0 )); then
+        # Bash expands PS0 once before a submitted command, but skips it
+        # on Ctrl-C and an empty Return. Leave PS0 alone on older Bash.
+        __bb_dock_ps0='${__bb_submitted:=$__bb_erase}$((__bb_rise))A\r\e[J'$__bb_saved_ps0
+        PS0=$__bb_dock_ps0
+    fi
 }
 
 __bb_close() {
@@ -472,7 +472,7 @@ __bb_close() {
 __bb_strip() {
     if [[ -n ${__bb_dock_ps1-} ]]; then
         __bb_close
-        if [[ ${PS0-} == "$__bb_dock_ps0" ]]; then
+        if (( __bb_has_ps0 )) && [[ ${PS0-} == "$__bb_dock_ps0" ]]; then
             if [[ -n $__bb_had_ps0 ]]; then PS0=$__bb_saved_ps0; else unset PS0; fi
         fi
         if [[ ${PS1-} == "$__bb_dock_ps1" ]]; then PS1=$__bb_saved_ps1; fi
@@ -489,13 +489,22 @@ __bb_prompt() {
     __bb_sync || return 0
     __bb_frame=$((__bb_frame+1))
     __bb_pose "$rc"
-    if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 8 &&
-            (BASH_VERSINFO[0] > 4 || BASH_VERSINFO[1] >= 4) )) &&
-            shopt -q promptvars && __bb_color_ok; then
-        __bb_dock "$cols"
-        return 0
+    local can_dock=0
+    if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 8 )) && __bb_color_ok; then
+        if (( __bb_has_ps0 )); then
+            shopt -q promptvars && can_dock=1
+        elif [[ -z $(trap -p DEBUG) ]]; then
+            can_dock=1
+        fi
     fi
-    if [[ $__bb_mode == side || $__bb_mode == mini ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
+    if (( can_dock )); then
+        __bb_dock "$cols"
+        # Bash 4.2/4.3 have no PS0. Arm only after drawing, as the last
+        # action in the hook. The first command disarms it before running.
+        if (( ! __bb_has_ps0 )); then
+            trap 'trap - DEBUG; __bb_close; __bb_submitted=1' DEBUG
+        fi
+    elif [[ $__bb_mode == side || $__bb_mode == mini ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
         # A fresh line protects command output without a trailing newline.
         printf '\r\n'
         if __bb_color_ok; then
@@ -507,8 +516,17 @@ __bb_prompt() {
         else
             printf '\e[%dG(=%s=)\r\n' "$((cols-9))" "$__bb_face"
         fi
-        return 0
+    else
+        __bb_inline "$cols"
     fi
+}
+
+# A traced function can see a pre-existing DEBUG handler on older Bash.
+# Never replace a user's own trap.
+if (( ! __bb_has_ps0 )); then declare -ft __bb_prompt; fi
+
+__bb_inline() {
+    local cols=$1
     # Only literal, fixed-width faces go into PS1. Readline must know which
     # characters are printable; wrap just the color escapes in \[ and \].
     if (( cols < 28 )); then return 0; fi

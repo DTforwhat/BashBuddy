@@ -41,6 +41,16 @@ def run(array):
         def size(cols):
             fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 28, cols, 0, 0))
 
+        def resize(cols):
+            size(cols)
+            # SIGWINCH may redisplay the old Readline prompt. Synchronize with
+            # a marker absent from echoed input before reading the next command.
+            send(r"printf '\136SYNC\136\n'" + '\n')
+            until_marker = b'^SYNC^'
+            data = until(until_marker)
+            if b'TEST> ' not in data.split(until_marker, 1)[1]:
+                until()
+
         try:
             size(78)
             until()
@@ -63,13 +73,9 @@ def run(array):
             send('aborted\x03')
             until()
             assert b'Bond +3' in command('mochi pet')
-            size(24)
-            time.sleep(.15)
-            command('true')
+            resize(24)
             assert '▟'.encode() not in command('true')
-            size(78)
-            time.sleep(.15)
-            command('true')
+            resize(78)
             out = command('mochi side')
             assert b'\x1b[59G' in out, repr(out)
             send('mochi play\n')

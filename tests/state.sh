@@ -38,15 +38,15 @@ check_window() {
     local -a art
     local line
     __bb_windowsill
-    [[ ${#art[@]} == 12 ]]
-    for line in "${art[@]}"; do [[ $line =~ ^[.owkt]{28}$ ]]; done
-    [[ ${art[8]:6:13} != *t* ]]
-    # Both paws extend past the ledge, except when one paw is raised.
-    [[ ${art[9]:0:7} == ttttttt && ${art[11]:15:2} == ww ]]
+    [[ ${#art[@]} == 10 ]]
+    for line in "${art[@]}"; do [[ $line =~ ^[.owk]{28}$ ]]; done
+    # Regression checks for the two original missing cheek pixels.
+    [[ ${art[8]:6:1} == o && ${art[8]:18:1} == o ]]
+    [[ ${art[8]:15:2} == ww && ${art[9]:15:2} == ww ]]
     case $__bb_pose_id in
-        ask|five) [[ ${art[11]:8:2} == .. && ${art[6]:3:4} == woow ]] ;;
+        ask|five) [[ ${art[7]:8:2} == oo && ${art[6]:3:4} == woow ]] ;;
         sleep) [[ ${art[7]:6:13} == ookkkwwwkkkoo && ${art[8]:11:3} == wkw ]] ;;
-        *) [[ ${art[11]:8:2} == ww ]] ;;
+        *) [[ ${art[7]:8:2} == ww && ${art[7]:15:2} == ww ]] ;;
     esac
 }
 for mode in idle blink love sleep eat five ask oops; do
@@ -55,26 +55,40 @@ for mode in idle blink love sleep eat five ask oops; do
         __bb_frame=$frame
         check_window
         __bb_draw 1 side > "$HOME/frame"
-        [[ $(wc -l < "$HOME/frame") == 6 ]]
+        (( $(wc -l < "$HOME/frame") == 5 ))
+        [[ $(<"$HOME/frame") != *'5;79m'* && $(<"$HOME/frame") != *'5;79;'* ]]
         __bb_draw 1 mini > "$HOME/frame"
         [[ $(<"$HOME/frame") != *'5;79m'* && $(<"$HOME/frame") != *'5;79;'* ]]
-        [[ $(wc -l < "$HOME/frame") == 3 ]]
+        (( $(wc -l < "$HOME/frame") == 3 ))
         __bb_portrait
         [[ ${art[9]} != *t* ]]
         __bb_draw 1 > "$HOME/frame"
-        [[ $(wc -l < "$HOME/frame") == 6 ]]
+        (( $(wc -l < "$HOME/frame") == 6 ))
     done
 done
 
-# Compact a multiline prompt only while docked.
+# Both prompt strings are temporary. Path contents only go through printf.
 (
-    PS1='first\nsecond'
-    saved=$PS1
     __bb_pose_id=idle
-    __bb_dock 78 >/dev/null
-    [[ $PS1 != "$saved" && $PS1 != *'\n'* ]]
-    __bb_strip
-    [[ $PS1 == "$saved" ]]
+    PS0='before\u'
+    USER=friend
+    PWD=$HOME/$'bad\n\033[2J$(false)\\w'
+    for saved in 'first\nsecond' 'TEST> ' $'one\ntwo'; do
+        PS1=$saved
+        __bb_dock 78 >"$HOME/frame"
+        [[ $PS1 != "$saved" && $PS1 != *'\n'* && $PS1 != *friend* ]]
+        [[ $PS0 == *'before\u' ]]
+        frame=$(<"$HOME/frame")
+        [[ $frame == *friend* && $frame == *'~/bad??[2J$(false)\w'* ]]
+        __bb_submitted=1
+        __bb_strip
+        [[ $PS1 == "$saved" && $PS0 == 'before\u' ]]
+    done
+    unset PS0
+    PATH=/missing
+    __bb_dock 42 >/dev/null
+    __bb_strip 2>"$HOME/cancelled"
+    [[ -z ${PS0+x} && -s $HOME/cancelled ]]
 )
 
 # Multiple shells must not collect the same pat twice.
@@ -86,7 +100,7 @@ for i in {1..8}; do
     pids+=("$!")
 done
 for id in "${pids[@]}"; do wait "$id"; done
-[[ $(wc -l < "$BASHBUDDY_FILE") == 9 ]]
+(( $(wc -l < "$BASHBUDDY_FILE") == 9 ))
 [[ $(bash ./mochi.sh status) == *'Bond 3 '* ]]
 # Save data is never interpreted as shell code.
 printf '%s\n' '5 $(touch bad) 2 3 4 5' > "$BASHBUDDY_FILE"

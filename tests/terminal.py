@@ -2,6 +2,7 @@
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -11,12 +12,16 @@ import time
 
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+DEFAULT = b'TEST> '
+DOCK = '╰─'.encode() + b'\x1b[0m '
+ERASE = b'\x1b[r\x1b8\x1b[B\x1b[1A'
+
 def run(array):
     with tempfile.TemporaryDirectory() as home:
         pid, fd = pty.fork()
         if pid == 0:
             os.environ.update(HOME=home, TERM='xterm-256color', LC_ALL='C.UTF-8',
-                              PS1='BOOT> ', HISTFILE='/dev/null')
+                              PS1='BOOT> ', USER='tester', HISTFILE='/dev/null')
             for name in ['NO_COLOR', 'PROMPT_COMMAND', 'BASHBUDDY_MODE', 'BASHBUDDY_FILE']:
                 os.environ.pop(name, None)
             if os.getenv('TEST_BASH42'):
@@ -29,12 +34,16 @@ def run(array):
         def send(data):
             os.write(fd, data.encode())
 
-        def until(target=b'TEST> '):
+        prompt = DEFAULT
+        def until(target=None):
+            target = target or prompt
             buf = b''
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
                 if select.select([fd], [], [], 0.2)[0]:
-                    buf += os.read(fd, 65536)
+                    chunk = os.read(fd, 65536)
+                    assert chunk, repr(buf[-500:])
+                    buf += chunk
                     if target in buf:
                         return buf
             raise AssertionError((target, buf[-1600:]))
@@ -43,11 +52,11 @@ def run(array):
             send(line+'\n')
             return until()
 
-        def size(cols):
-            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 28, cols, 0, 0))
+        def size(cols, rows=28):
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
 
-        def resize(cols):
-            size(cols)
+        def resize(cols, rows=28):
+            size(cols, rows)
             if os.getenv('TEST_BASH42'):
                 time.sleep(0.3)  # Docker relays the size to the inner PTY.
             # SIGWINCH may redisplay the old Readline prompt. Synchronize with
@@ -55,7 +64,7 @@ def run(array):
             send(r"printf '\136SYNC\136\n'" + '\n')
             until_marker = b'^SYNC^'
             data = until(until_marker)
-            if b'TEST> ' not in data.split(until_marker, 1)[1]:
+            if prompt not in data.split(until_marker, 1)[1]:
                 until()
 
         try:
@@ -95,10 +104,10 @@ def run(array):
             assert out.count(b'\x1b[65G') == 3
             assert b'\x1b[5;38;5;' in out
             out = command('bashbuddy side')
-            assert out.count(b'\x1b[49G') == 6, repr(out)
-            assert b'\x1b[5;38;5;230;49m' in out
+            assert out.count(b'\x1b[49G') == 5, repr(out)
+            assert b'5;79' not in out
             out = command('printf "NO_NEWLINE"')
-            assert b'NO_NEWLINE\r' in out and out.count(b'\x1b[49G') == 6, repr(out)
+            assert b'NO_NEWLINE\r' in out and out.count(b'\x1b[49G') == 5, repr(out)
             assert b'\x1b[5;38;5;' not in command('bashbuddy sleep')
             command('bashbuddy wake')
             resize(38)
@@ -106,31 +115,54 @@ def run(array):
             assert b'\x1b[49G' not in out and '▟'.encode() in out, repr(out)
             resize(78)
             out = command('bashbuddy sill')
-            assert out.count(b'\x1b[49G') == 6, repr(out)
+            assert out.count(b'\x1b[49G') == 5, repr(out)
             out = command('BASHBUDDY_TAIL=off')
             assert b'\x1b[5;38;5;' not in out
-            out = command('bashbuddy dock')
-            assert b'\x1b[999B\x1b[6A\r' in out, repr(out)
-            assert out.count(b'\x1b[47G') == 5, repr(out)
-            assert '╭'.encode() in out and '──╮'.encode() in out
-            assert '╯'.encode() in out and '╰─'.encode() in out
+            if os.getenv('TEST_BASH42'):
+                # No PS0 before Bash 4.4. Preserve all other layouts.
+                assert '▟'.encode() in command('bashbuddy dock')
+                command('bashbuddy off')
+                return
+            prompt = DOCK
+            out = command('cd "$HOME"; mkdir -p BashBuddy; cd BashBuddy; PS0="PRE:"; bashbuddy dock')
+            assert b'\x1b[27;28r\x1b[23;1H' in out, repr(out)
+            assert out.count(b'\x1b[53G') == 5
+            assert out.count('╭'.encode()) == out.count('╮'.encode()) == 1
+            header, lower = out.split('╮'.encode())
+            assert b'tester' in header and b'BashBuddy' in header
+            assert re.search(rb'\d\d:\d\d:\d\d', header)
+            assert '╯'.encode() in lower and DEFAULT not in lower
+            assert b'tester' not in lower and b'BashBuddy' not in lower
             out = command('printf "END_OF_OUTPUT"')
-            assert b'END_OF_OUTPUT\r' in out
+            assert ERASE+b'\r\x1b[JPRE:END_OF_OUTPUT' in out, repr(out)
+            assert b'\x1b[JPRE:fail' in command('echo fail >&2')
+            assert ERASE in command('')
+            assert b'PRE:' not in command('')
+            send('aborted\x03')
+            assert ERASE in until()
             send('printf "dock=%s" ' + 'x'*125 + 'a\x7fb\n')
             assert b'dock=' + b'x'*125 + b'b' in until()
             send('\x1b[A\n')
             assert b'dock=' + b'x'*125 + b'b' in until()
+            out = command('cd "$HOME"; mkdir -p "目录/项目"; cd "目录/项目"')
+            assert '~/目录/项目'.encode() in out
+            resize(42, 8)
+            assert b'\x1b[7;8r' in command('true')
+            prompt = DEFAULT
             resize(38)
-            assert b'\x1b[999B' not in command('true')
+            assert b'\x1b[27;28r' not in command('true')
+            prompt = DOCK
             resize(78)
-            assert b'\x1b[999B' in command('true')
+            assert b'\x1b[27;28r' in command('true')
             send('bashbuddy play\n')
-            assert until(b'[Q]uit').count(b'\x1b[7G') >= 6
+            assert until(b'[Q]uit').count(b'\x1b[7G') >= 5
             send('q')
             until()
+            prompt = DEFAULT
             out = command('bashbuddy off')
-            assert b'\x1b[999B' not in out and b'\x1b[47G' not in out
-            assert '▟'.encode() not in out and b'\x1b[65G' not in out and b'\x1b[49G' not in out, repr(out)
+            assert b'\x1b[27;28r' not in out and DOCK not in out
+            assert b'PRE:original' in command('echo original')
+            assert b'__bb_close' not in command('trap -p EXIT')
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)
         finally:

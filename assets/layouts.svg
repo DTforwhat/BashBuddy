@@ -1,21 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-labelledby="title desc">
-  <title id="title">BashBuddy dock mode</title>
-  <desc id="desc">An orange kitten rests both front paws over the top edge of the Bash input line. The previous command and its output are above the prompt.</desc>
-  <rect width="840" height="248" rx="12" fill="#181920"/>
-  <g font-family="ui-monospace, SFMono-Regular, Consolas, DejaVu Sans Mono, monospace" font-size="16" fill="#ffffd7">
-    <text x="30" y="35"><tspan fill="#5fd7af">~/BashBuddy</tspan> $ git branch --show-current</text>
-    <text x="30" y="59">main</text>
-    <text x="65" y="215" textLength="221" lengthAdjust="spacingAndGlyphs"><tspan fill="#5fd7af">~/BashBuddy</tspan> $ git status</text>
-  </g>
-  <g fill="none" stroke="#5fd7af" stroke-width="2">
-    <path d="M55 219H46Q35 219 35 208V199Q35 189 46 189H490M770 189H794Q805 189 805 200V208Q805 219 794 219"/>
-    <path d="M307 219H794" opacity=".45" stroke-width="1"/>
-  </g>
-  <rect x="291" y="201" width="9" height="17" fill="#ffffd7"/>
-  <g transform="translate(490 79) scale(10)" shape-rendering="crispEdges">
-    <path fill="#ff875f" d="M8 1h1v1h-1zM16 1h1v1h-1zM8 2h2v1h-2zM15 2h2v1h-2zM8 3h9v1h-9zM19 3h2v1h-2zM7 4h11v1h-11zM20 4h2v1h-2zM7 5h2v1h-2zM10 5h5v1h-5zM16 5h2v1h-2zM20 5h2v1h-2zM6 6h3v1h-3zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h6v1h-6zM6 7h5v1h-5zM14 7h7v1h-7zM7 8h4v1h-4zM14 8h4v1h-4zM7 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM7 10h1v1h-1zM10 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1z"/>
-    <path fill="#ffffd7" d="M4 0h1v1h-1zM3 1h3v1h-3zM19 1h2v1h-2zM4 2h1v1h-1zM19 2h2v1h-2zM11 6h3v1h-3zM24 6h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM11 8h3v1h-3zM8 9h2v1h-2zM11 9h3v1h-3zM15 9h2v1h-2zM8 10h2v1h-2zM15 10h2v1h-2zM8 11h2v1h-2zM15 11h2v1h-2z"/>
-    <path fill="#121212" d="M9 5h1v1h-1zM15 5h1v1h-1zM9 6h1v1h-1zM15 6h1v1h-1zM12 7h1v1h-1z"/>
-    <path fill="#5fd7af" d="M1 0h1v1h-1zM26 0h1v1h-1zM1 1h1v1h-1zM26 1h1v1h-1zM1 2h1v1h-1zM26 2h1v1h-1zM1 3h1v1h-1zM26 3h1v1h-1zM1 4h6v1h-6zM18 4h2v1h-2zM22 4h5v1h-5zM1 5h1v1h-1zM26 5h1v1h-1zM1 6h1v1h-1zM26 6h1v1h-1zM1 7h1v1h-1zM26 7h1v1h-1zM1 8h1v1h-1zM26 8h1v1h-1zM0 9h7v1h-7zM18 9h10v1h-10zM0 10h7v1h-7zM11 10h3v1h-3zM18 10h10v1h-10z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="216" viewBox="0 0 980 216" role="img" aria-labelledby="title desc">
+<title id="title">BashBuddy dock</title>
+<desc id="desc">Bash output above Mochi, a round orange cat resting her chin and paws on the user, path and time bar. The bottom line is for typing.</desc>
+<rect width="100%" height="100%" rx="14" fill="#181920"/>
+<g shape-rendering="crispEdges">
+<path fill="#ff875f" d="M660.5 63h11v11h-11zM660.5 74h11v11h-11zM671.5 74h11v11h-11zM682.5 63h11v11h-11zM682.5 74h11v11h-11zM715.5 74h11v11h-11zM803.5 74h11v11h-11zM671.5 85h11v11h-11zM715.5 85h11v11h-11zM715.5 96h11v11h-11zM726.5 85h11v11h-11zM726.5 96h11v11h-11zM737.5 96h11v11h-11zM748.5 96h11v11h-11zM759.5 96h11v11h-11zM770.5 96h11v11h-11zM781.5 96h11v11h-11zM792.5 85h11v11h-11zM792.5 96h11v11h-11zM803.5 85h11v11h-11zM803.5 96h11v11h-11zM836.5 96h11v11h-11zM847.5 96h11v11h-11zM704.5 107h11v11h-11zM704.5 118h11v11h-11zM715.5 107h11v11h-11zM715.5 118h11v11h-11zM726.5 107h11v11h-11zM737.5 107h11v11h-11zM737.5 118h11v11h-11zM748.5 107h11v11h-11zM748.5 118h11v11h-11zM759.5 107h11v11h-11zM759.5 118h11v11h-11zM770.5 107h11v11h-11zM770.5 118h11v11h-11zM781.5 107h11v11h-11zM781.5 118h11v11h-11zM792.5 107h11v11h-11zM803.5 107h11v11h-11zM803.5 118h11v11h-11zM814.5 107h11v11h-11zM814.5 118h11v11h-11zM847.5 107h11v11h-11zM847.5 118h11v11h-11zM858.5 107h11v11h-11zM858.5 118h11v11h-11zM693.5 129h11v11h-11zM693.5 140h11v11h-11zM704.5 129h11v11h-11zM704.5 140h11v11h-11zM726.5 129h11v11h-11zM737.5 140h11v11h-11zM781.5 140h11v11h-11zM792.5 129h11v11h-11zM814.5 129h11v11h-11zM814.5 140h11v11h-11zM825.5 129h11v11h-11zM825.5 140h11v11h-11zM836.5 129h11v11h-11zM836.5 140h11v11h-11zM847.5 129h11v11h-11zM847.5 140h11v11h-11zM858.5 129h11v11h-11zM693.5 151h11v11h-11zM704.5 151h11v11h-11zM737.5 151h11v11h-11zM781.5 151h11v11h-11zM814.5 151h11v11h-11zM825.5 151h11v11h-11z"/>
+<path fill="#ffffd7" d="M836.5 74h11v11h-11zM847.5 74h11v11h-11zM836.5 85h11v11h-11zM847.5 85h11v11h-11zM715.5 140h11v11h-11zM726.5 140h11v11h-11zM748.5 129h11v11h-11zM748.5 140h11v11h-11zM759.5 129h11v11h-11zM770.5 129h11v11h-11zM770.5 140h11v11h-11zM792.5 140h11v11h-11zM803.5 140h11v11h-11zM891.5 129h11v11h-11zM715.5 151h11v11h-11zM715.5 162h11v11h-11zM726.5 151h11v11h-11zM726.5 162h11v11h-11zM748.5 151h11v11h-11zM759.5 151h11v11h-11zM770.5 151h11v11h-11zM792.5 151h11v11h-11zM792.5 162h11v11h-11zM803.5 151h11v11h-11zM803.5 162h11v11h-11zM187.5 174h10v20h-10z"/>
+<path fill="#121212" d="M726.5 118h11v11h-11zM792.5 118h11v11h-11zM715.5 129h11v11h-11zM737.5 129h11v11h-11zM759.5 140h11v11h-11zM781.5 129h11v11h-11zM803.5 129h11v11h-11z"/>
+<path fill="#5fd7af" d="M55.5 161h11v2h-11zM143.5 161h11v2h-11zM297.5 161h11v2h-11zM418.5 161h11v2h-11zM429.5 161h11v2h-11zM440.5 161h11v2h-11zM451.5 161h11v2h-11zM462.5 161h11v2h-11zM473.5 161h11v2h-11zM484.5 161h11v2h-11zM495.5 161h11v2h-11zM506.5 161h11v2h-11zM517.5 161h11v2h-11zM528.5 161h11v2h-11zM539.5 161h11v2h-11zM550.5 161h11v2h-11zM561.5 161h11v2h-11zM572.5 161h11v2h-11zM583.5 161h11v2h-11zM594.5 161h11v2h-11zM605.5 161h11v2h-11zM616.5 161h11v2h-11zM627.5 161h11v2h-11zM638.5 161h11v2h-11zM649.5 161h11v2h-11zM660.5 161h11v2h-11zM671.5 161h11v2h-11zM682.5 161h11v2h-11zM836.5 161h11v2h-11zM847.5 161h11v2h-11zM858.5 161h11v2h-11zM869.5 161h11v2h-11zM880.5 161h11v2h-11zM891.5 161h11v2h-11zM902.5 161h11v2h-11zM913.5 161h11v2h-11zM55.5 183h11v2h-11z"/>
+<path fill="#397969" d="M187.5 193h11v1h-11zM198.5 193h11v1h-11zM209.5 193h11v1h-11zM220.5 193h11v1h-11zM231.5 193h11v1h-11zM242.5 193h11v1h-11zM253.5 193h11v1h-11zM264.5 193h11v1h-11zM275.5 193h11v1h-11zM286.5 193h11v1h-11zM297.5 193h11v1h-11zM308.5 193h11v1h-11zM319.5 193h11v1h-11zM330.5 193h11v1h-11zM341.5 193h11v1h-11zM352.5 193h11v1h-11zM363.5 193h11v1h-11zM374.5 193h11v1h-11zM385.5 193h11v1h-11zM396.5 193h11v1h-11zM407.5 193h11v1h-11zM418.5 193h11v1h-11zM429.5 193h11v1h-11zM440.5 193h11v1h-11zM451.5 193h11v1h-11zM462.5 193h11v1h-11zM473.5 193h11v1h-11zM484.5 193h11v1h-11zM495.5 193h11v1h-11zM506.5 193h11v1h-11zM517.5 193h11v1h-11zM528.5 193h11v1h-11zM539.5 193h11v1h-11zM550.5 193h11v1h-11zM561.5 193h11v1h-11zM572.5 193h11v1h-11zM583.5 193h11v1h-11zM594.5 193h11v1h-11zM605.5 193h11v1h-11zM616.5 193h11v1h-11zM627.5 193h11v1h-11zM638.5 193h11v1h-11zM649.5 193h11v1h-11zM660.5 193h11v1h-11zM671.5 193h11v1h-11zM682.5 193h11v1h-11zM693.5 193h11v1h-11zM704.5 193h11v1h-11zM715.5 193h11v1h-11zM726.5 193h11v1h-11zM737.5 193h11v1h-11zM748.5 193h11v1h-11zM759.5 193h11v1h-11zM770.5 193h11v1h-11zM781.5 193h11v1h-11zM792.5 193h11v1h-11zM803.5 193h11v1h-11zM814.5 193h11v1h-11zM825.5 193h11v1h-11zM836.5 193h11v1h-11zM847.5 193h11v1h-11zM858.5 193h11v1h-11zM869.5 193h11v1h-11zM880.5 193h11v1h-11zM891.5 193h11v1h-11zM902.5 193h11v1h-11zM913.5 193h11v1h-11z"/>
+</g>
+<path transform="translate(50 162) scale(1 1)" d="M0 11V6 Q0 0 5.5 0" stroke="#5fd7af" stroke-width="2" fill="none"/>
+<path transform="translate(930 162) scale(-1 1)" d="M0 11V6 Q0 0 5.5 0" stroke="#5fd7af" stroke-width="2" fill="none"/>
+<path transform="translate(50 184) scale(1 -1)" d="M0 11V6 Q0 0 5.5 0" stroke="#5fd7af" stroke-width="2" fill="none"/>
+<path transform="translate(930 184) scale(-1 -1)" d="M0 11V6 Q0 0 5.5 0" stroke="#5fd7af" stroke-width="2" fill="none"/>
+<g font-family="Menlo,DejaVu Sans Mono,monospace" font-size="17.8" xml:space="preserve">
+<text x="44.5" y="36" fill="#dfe2ee" textLength="154" lengthAdjust="spacingAndGlyphs">On branch main</text>
+<text x="44.5" y="58" fill="#dfe2ee" textLength="407" lengthAdjust="spacingAndGlyphs">nothing to commit, working tree clean</text>
+<text x="66.5" y="168" fill="#ffaf87" font-weight="bold" textLength="66" lengthAdjust="spacingAndGlyphs"> mochi</text>
+<text x="165.5" y="168" fill="#ffffd7" textLength="121" lengthAdjust="spacingAndGlyphs">~/BashBuddy</text>
+<text x="319.5" y="168" fill="#afd7ff" textLength="88" lengthAdjust="spacingAndGlyphs">14:32:08</text>
+<text x="66.5" y="190" fill="#dfe2ee" textLength="121" lengthAdjust="spacingAndGlyphs"> git log -1</text>
+</g>
 </svg>

@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/mochi.gif" width="980" alt="BashBuddy — Mochi, an orange kitten, blinks and offers a high five from the windowsill">
+  <img src="assets/mochi.gif" width="980" alt="BashBuddy — Mochi, an orange kitten, blinks and offers a high five from the dock">
 </p>
 
 <h1 align="center">BashBuddy</h1>
 <p align="center"><strong>A little orange kitten for your Bash prompt.</strong></p>
-<p align="center">Bash 4.2+ · One script · No tmux · No background process</p>
+<p align="center">Bash 4.4+ for dock · One script · No tmux · No background process</p>
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#where-mochi-sits">Layouts</a> &nbsp; · &nbsp;
@@ -16,7 +16,7 @@ Mochi is a forever kitten. Share a snack, catch a high five, or keep working whi
 
 ## Quick start
 
-In an interactive **Bash** shell, run
+In an interactive **Bash 4.4+** shell, run
 
 ```bash
 git clone https://github.com/DTforwhat/BashBuddy.git "$HOME/BashBuddy"
@@ -47,17 +47,19 @@ BASHBUDDY_MODE=dock
 
 | Command | What happens |
 | --- | --- |
-| `bashbuddy dock` | Move each new prompt to the bottom of the terminal. Mochi rests her paws on the top edge of the input box. |
-| `bashbuddy side` or `bashbuddy sill` | Show the same 28-column, six-row windowsill on the right above the prompt, wherever it appears. |
+| `bashbuddy dock` | Keep one dock at the bottom. The top edge shows your user, directory and time. Type on the second line. |
+| `bashbuddy side` or `bashbuddy sill` | Show Mochi on the right in five rows above your usual prompt. |
 | `bashbuddy mini` | Draw a smaller, three-row kitten on the right. |
 | `bashbuddy inline` or `bashbuddy on` | Put a tiny face beside your usual prompt. This is the default. |
 | `bashbuddy show` | Print a portrait and current stats once. |
-| `bashbuddy play` | Animate the windowsill in dock and side modes, or the portrait in other modes. Press **Q** to return. |
+| `bashbuddy play` | Animate the resting kitten in dock and side modes, or the portrait in other modes. Press **Q** to return. |
 | `bashbuddy off` | Remove the prompt hook in this shell. Your save remains. |
 
 ### How the dock works
 
-BashBuddy draws the frame when Bash asks for the next command. **Readline still handles typing, history and completion.** Long commands wrap normally and may replace the right edge of the frame. Commands and full-screen programs can use the entire terminal. Earlier frames stay in scrollback.
+The last six terminal rows hold four rows of pixel art, the upper edge with Mochi’s paws and the command line. Output ends just above the ears. The fixed space keeps long lines and wide characters clear of the cat. Long paths keep their last components, and the clock updates at each prompt.
+
+**Press Enter** and Bash clears the whole dock, including the typed line, before running the command. The output and errors stay in scrollback. The next prompt draws a single fresh dock. Use **↑** to recall a command or **Ctrl+C** to cancel input. Readline handles editing and completion. BashBuddy uses Bash builtins and terminal escape sequences, with no output capture, key bindings or background process.
 
 Mochi changes pose between commands. Terminals that support blinking text can blink her tail tip as you type. Set `BASHBUDDY_TAIL=off` to disable this. Full animation runs only in `bashbuddy play`, which takes keyboard input until you quit.
 
@@ -93,8 +95,9 @@ If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fie
 ## Troubleshooting
 
 - **No kitten?** Check `echo "$BASH_VERSION"` and source the file in Bash, not `sh`. Put the source line after any theme that replaces `PROMPT_COMMAND`.
-- **Small window?** Dock, side and mini fall back to inline below 42 columns or 16 rows. The prompt pet hides below 28 columns. Play mode needs at least 42 × 12.
-- **Multiline prompt?** Dock temporarily uses a single-line prompt when it detects a newline or a literal `\n` in `PS1`. Switch to `bashbuddy side` or `bashbuddy off` to restore the original prompt.
+- **Small window?** Dock needs at least 42 columns and 8 rows. Side and mini need 42 × 16. Smaller windows fall back to inline. The prompt pet hides below 28 columns. Play mode needs at least 42 × 12.
+- **Usual prompt missing?** Dock temporarily replaces `PS1` and prepends cleanup to `PS0`. Run `bashbuddy off` to restore them. Bash 4.2–4.3 and shells with `promptvars` disabled use inline mode in place of dock.
+- **Window resized?** The dock redraws at the next prompt. Press Enter once after resizing. A drastic reduction in window size can push parts of the old frame beyond the visible screen before Bash can erase them.
 - **Misaligned pixels?** Use a UTF-8 locale, a 256-color terminal and a monospace font with single-cell block characters. Set `NO_COLOR=1` for plain-text prompts. Dock then falls back to inline.
 - **Save error?** Check that the journal is a readable regular file owned by your user. BashBuddy refuses symbolic links and does not run save data as code.
 

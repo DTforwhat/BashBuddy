@@ -236,21 +236,20 @@ __bb_ink() {
     art[row]="${art[row]:0:col}$pixels${art[row]:col+${#pixels}}"
 }
 
-# A 13-pixel face, just like the portrait. The paws hang below the ledge.
+# Keep the original 13-pixel face. Fill both cheek corners on row 8
+# and move the paws to rows 7–9, flush with the dock.
 __bb_windowsill() {
     local speed=3
     art=(
-        '.t..w.....................t.'
-        '.t.www..o.......o..ww.....t.'
-        '.t..w...oo.....oo..ww.....t.'
-        '.t......ooooooooo..oo.....t.'
-        '.ttttttooooooooooottoottttt.'
-        '.t.....ookoooookoo..oo....t.'
-        '.t....oookowwwokoooooo..w.t.'
-        '.t....ooooowkwooooooo.....t.'
-        '.t.....oooowwwoooo........t.'
-        'tttttttowwowwwowwotttttttttt'
-        '.ttttttowwotttowwottttttttt.'
+        '....w.......................'
+        '...www..o.......o..ww.......'
+        '....w...oo.....oo..ww.......'
+        '........ooooooooo..oo.......'
+        '.......ooooooooooo..oo......'
+        '.......ookoooookoo..oo......'
+        '......oookowwwokoooooo..w...'
+        '......oowwowkwowwoooo.......'
+        '......oowwowwwowwoo.........'
         '........ww.....ww...........'
     )
     if (( __bb_frame%37 == 14 )); then __bb_ink 1 8 .; fi
@@ -259,17 +258,16 @@ __bb_windowsill() {
             __bb_ink 5 6 .ooooooooooo.
             __bb_ink 6 6 ookkkwwwkkkoo ;;
         sleep)
-            # Lower the chin one pixel without moving the sill or the paws.
             speed=10
             __bb_ink 0 3 ...
             __bb_ink 1 3 .w..............
             __bb_ink 2 3 .....o.......o..
             __bb_ink 3 6 ..oo.....oo..
-            __bb_ink 4 6 ttooooooooott
+            __bb_ink 4 6 ..ooooooooo..
             __bb_ink 5 6 .ooooooooooo.
             __bb_ink 6 6 ooooooooooooo
             __bb_ink 7 6 ookkkwwwkkkoo
-            __bb_ink 8 6 .oooowkwoooo. ;;
+            __bb_ink 8 11 wkw ;;
         love|five)
             speed=2
             __bb_ink 0 3 o.o
@@ -281,33 +279,29 @@ __bb_windowsill() {
             if [[ $__bb_pose_id == eat ]] && (( __bb_frame%2 )); then __bb_ink 8 11 wkw; fi ;;
     esac
     if [[ $__bb_pose_id == ask || $__bb_pose_id == five ]]; then
-        # Lift one paw, revealing the part of the sill it covered.
         __bb_ink 5 3 .ww.
         __bb_ink 6 3 woow
         __bb_ink 7 3 .wwo
-        __bb_ink 8 4 ..oo
-        __bb_ink 9 7 tttt
-        __bb_ink 10 7 tttt
-        __bb_ink 11 8 ..
+        __bb_ink 7 8 oo
+        __bb_ink 8 8 oo
+        __bb_ink 9 8 ..
     fi
     if (( (__bb_frame/speed)%2 )); then
         __bb_ink 1 19 ..w
         __bb_ink 2 19 .ww
         __bb_ink 3 19 .oo
-        __bb_ink 4 19 tto
+        __bb_ink 4 19 ..o
     fi
 }
 
 __bb_draw() {
-    local x y key row height=12 width=18 offset=${1:-1} mode=${2:-portrait}
+    local x y key row start=0 height=12 width=18 offset=${1:-1} mode=${2:-portrait}
     local -a art
-    if [[ $mode == side ]]; then
-        width=28
+    if [[ $mode == side || $mode == dock ]]; then
+        width=28 height=10
         __bb_windowsill
-        if [[ ${3-} == dock ]]; then
-            __bb_ink 10 0 t
-            __bb_ink 10 27 t
-        fi
+        # Omit the three transparent columns on each side of the dock art.
+        if [[ $mode == dock ]]; then start=3 width=25; fi
     elif [[ $mode == mini ]]; then
         width=12 height=6
         art=('.o.....o..w.' '.ooooooo..o.' 'ookoookoo.o.' 'ooowkwooooo.' '.oowwwoo....' '.ww...ww....')
@@ -323,10 +317,12 @@ __bb_draw() {
     [[ -n ${__bb_cells[oo]-} ]] || __bb_palette
     for ((y=0; y<height; y+=2)); do
         row=
-        for ((x=0; x<width; x++)); do
+        for ((x=start; x<width; x++)); do
             key=${art[y]:x:1}${art[y+1]:x:1}
-            if [[ $mode == side && ${BASHBUDDY_TAIL:-on} == on && $key == .w &&
-                  $__bb_pose_id != sleep ]] && (( y==0 && (x==19 || x==21) )); then
+            if [[ $mode == dock && $key == .. ]] && (( y == height-2 )); then
+                row+=$'\e[0;38;5;79m─'
+            elif [[ ( $mode == side || $mode == dock ) && ${BASHBUDDY_TAIL:-on} == on &&
+                    $key == .w && $__bb_pose_id != sleep ]] && (( y==0 && (x==19 || x==21) )); then
                 row+=$'\e[5;38;5;230;49m▄\e[25m'
             elif [[ $mode == mini && ${BASHBUDDY_TAIL:-on} == on && $key == wo ]] && (( y==0 && x==10 )); then
                 row+=$'\e[5;38;5;230;48;5;209m▀\e[25m'
@@ -334,11 +330,9 @@ __bb_draw() {
                 row+=${__bb_cells[$key]}
             fi
         done
-        if [[ ${3-} == dock ]] && (( y == height-2 )); then
-            # Extend the ledge under the paws, leaving the last column unused.
-            local rule
-            printf -v rule '%*s' "$((offset-2))" ''
-            printf '\r\e[38;5;79m╭%s%s\e[0;38;5;79m──╮\e[0m\r\n' "${rule// /─}" "$row"
+        if [[ $mode == dock ]] && (( y == height-2 )); then
+            __bb_header "$offset"
+            printf '\e[%dG%s\e[0;38;5;79m──╮\e[0m\r\n' "$offset" "$row"
         else
             printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
         fi
@@ -358,7 +352,8 @@ __bb_details() {
 # This foreground interaction is the only mode that reads input.
 # It leaves the primary screen and cursor mode alone and never starts a job.
 __bb_visit() (
-    local key cmd first=1 rc
+    local key cmd first=1 rc rows=9
+    [[ $__bb_mode == side || $__bb_mode == dock ]] && rows=8
     [[ -t 0 && -t 1 ]] && __bb_color_ok || {
         printf '%s\n' 'Visit needs an interactive UTF-8 color terminal.' >&2
         exit 1
@@ -371,7 +366,7 @@ __bb_visit() (
         __bb_clock
         if (( __bb_last != __bb_now )); then __bb_sync || exit 1; fi
         __bb_pose
-        if (( first )); then first=0; else printf '\r\e[9A'; fi
+        if (( first )); then first=0; else printf '\r\e[%dA' "$rows"; fi
         case $__bb_mode in
             side|dock) __bb_draw 7 side ;;
             *) __bb_draw 11 ;;
@@ -396,36 +391,95 @@ __bb_visit() (
     done
 )
 
-# Make seven fresh rows before positioning the prompt. If we are already
-# near the bottom, these line feeds scroll previous output out of the way.
-# CUD clamps at the bottom; the six art rows then end on the last input row.
+# Leave room for the clock and face even with a long or double-width path.
+# Non-ASCII characters cost at most two cells. Never put path data in PS1.
+__bb_fit() {
+    local value=$1 budget=$2 side=$3 i char width used=0
+    fitted=
+    for ((i=0; i<${#value}; i++)); do
+        if [[ $side == left ]]; then char=${value:i:1}
+        else char=${value:${#value}-1-i:1}; fi
+        [[ $char != [[:cntrl:]] ]] || char='?'
+        width=1
+        [[ $char == [\ -~] ]] || width=2
+        if (( used+width > budget || (used+width == budget && i+1 < ${#value}) )); then
+            if [[ $side == left ]]; then fitted+='…'; else fitted="…$fitted"; fi
+            break
+        fi
+        if [[ $side == left ]]; then fitted+=$char; else fitted=$char$fitted; fi
+        used=$((used+width))
+    done
+    fit_width=$((used + (i < ${#value})))
+}
+
+__bb_header() {
+    local room=$(($1-1)) name=${USER:-${LOGNAME:-$UID}} path=${PWD:-/} clock
+    local rule fitted fit_width limit sep=' '
+    if [[ -n ${HOME:-} && ( $path == "$HOME" || $path == "$HOME/"* ) ]]; then
+        path="~${path#"$HOME"}"
+    fi
+    if (( room >= 28 )); then printf -v clock '%(%H:%M:%S)T' -1
+    else printf -v clock '%(%H:%M)T' -1; fi
+    printf -v rule '%*s' "$((room-1))" ''
+    # Prepaint the rule so even combining marks cannot misalign the cat.
+    printf '\r\e[0;38;5;79m╭%s\e[3G' "${rule// /─}"
+    limit=$((room-${#clock}-7))
+    if (( limit >= 24 )); then
+        sep=$' \e[0;38;5;79m─ '
+        limit=$((limit-4))
+    fi
+    __bb_fit "$name" "$((limit*2/3))" left
+    printf '\e[1;38;5;216m %s%s' "$fitted" "$sep"
+    __bb_fit "$path" "$((limit-fit_width))" right
+    printf '\e[0;38;5;230m%s%s\e[38;5;153m%s ' "$fitted" "$sep" "$clock"
+}
+
+# The editing area scrolls independently. Even accepting a wrapped command
+# at the very bottom cannot send the kitten into terminal scrollback.
 __bb_dock() {
-    local cols=$1
-    printf '\r\n\n\n\n\n\n\n\e[999B\e[6A\r'
-    __bb_draw "$((cols-31))" side dock
-    # Underline empty cells on the input row itself. Readline replaces them
-    # as the user types. Nothing below the cursor can cover command output.
+    local cols=$1 lines=${LINES:-24} offset=$(($1-25))
+    # Fill the remainder of a partial output line, including a delayed
+    # autowrap. An already empty line stays at the same row after CR.
+    printf '%*s\r\n\n\n\n\n' "$cols" ''
+    # Save the first of four rows above the rule. Only the two bottom rows
+    # scroll during editing. Reset the margins before running each command.
+    printf '\e[%d;%dr\e[%d;1H\e7' "$((lines-1))" "$lines" "$((lines-5))"
+    __bb_draw "$offset" dock
     printf '\e[0;2;4;38;5;79m%*s\e[0;38;5;79m╯\e[0m\r' "$((cols-2))" ''
-    __bb_prefix='\[\e[38;5;79m\]╰─\[\e[0m\] '
-    # A literal two-line prompt would push the input through the lower edge.
-    # Temporarily use a one-line path and restore the theme on the next hook.
-    if [[ ${PS1-} == *$'\n'* || ${PS1-} == *'\n'* ]]; then
-        __bb_saved_multiline=$PS1
-        __bb_dock_ps1=$__bb_prefix'\u@\h:\W\$ '
-        PS1=$__bb_dock_ps1
-    else
-        PS1=$__bb_prefix${PS1-}
+    __bb_saved_ps1=${PS1-} __bb_saved_ps0=${PS0-} __bb_had_ps0=${PS0+x}
+    __bb_dock_ps1='\[\e[38;5;79m\]╰─\[\e[0m\] '
+    # Bash expands PS0 once after parsing the command, before any user code.
+    # Assignment distinguishes submission from Ctrl-C and an empty Return.
+    __bb_submitted= __bb_width=$cols
+    # xterm reflows the sprite rows (cols-4 cells) and rule (cols-1)
+    # when narrowed. Compute the extra rows at submission, after SIGWINCH.
+    # Move down one before moving up so the distance is never CSI 0 A.
+    __bb_rise='COLUMNS > 0 ? 1 + 4 * ((__bb_width-5) / COLUMNS) + (__bb_width-2) / COLUMNS : 1'
+    case ${TERM-} in screen*|tmux*) __bb_rise=1 ;; esac
+    __bb_erase=$'\e[r\e8\e[B\e['
+    __bb_dock_ps0='${__bb_submitted:=$__bb_erase}$((__bb_rise))A\r\e[J'$__bb_saved_ps0
+    PS0=$__bb_dock_ps0 PS1=$__bb_dock_ps1
+}
+
+__bb_close() {
+    if [[ -n ${__bb_dock_ps1-} && -z ${__bb_submitted-} ]]; then
+        local COLUMNS=${COLUMNS:-$__bb_width}
+        printf '%s%dA\r\e[J' "$__bb_erase" "$((__bb_rise))" >&2
     fi
 }
 
 # Only render between commands. Never draw over a line being edited.
 __bb_strip() {
-    if [[ -n ${__bb_dock_ps1-} && ${PS1-} == "$__bb_dock_ps1" ]]; then
-        PS1=$__bb_saved_multiline
+    if [[ -n ${__bb_dock_ps1-} ]]; then
+        __bb_close
+        if [[ ${PS0-} == "$__bb_dock_ps0" ]]; then
+            if [[ -n $__bb_had_ps0 ]]; then PS0=$__bb_saved_ps0; else unset PS0; fi
+        fi
+        if [[ ${PS1-} == "$__bb_dock_ps1" ]]; then PS1=$__bb_saved_ps1; fi
     elif [[ -n $__bb_prefix && ${PS1-} == "$__bb_prefix"* ]]; then
         PS1=${PS1#"$__bb_prefix"}
     fi
-    __bb_prefix= __bb_dock_ps1= __bb_saved_multiline=
+    __bb_prefix= __bb_dock_ps1= __bb_dock_ps0= __bb_saved_ps0= __bb_saved_ps1=
 }
 
 __bb_prompt() {
@@ -435,7 +489,9 @@ __bb_prompt() {
     __bb_sync || return 0
     __bb_frame=$((__bb_frame+1))
     __bb_pose "$rc"
-    if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 16 )) && __bb_color_ok; then
+    if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 8 &&
+            (BASH_VERSINFO[0] > 4 || BASH_VERSINFO[1] >= 4) )) &&
+            shopt -q promptvars && __bb_color_ok; then
         __bb_dock "$cols"
         return 0
     fi
@@ -484,7 +540,10 @@ __bb_unhook() {
     elif [[ ${PROMPT_COMMAND-} == *$'\n'__bb_prompt ]]; then
         PROMPT_COMMAND=${PROMPT_COMMAND%$'\n'__bb_prompt}
     fi
-    __bb_mode=off
+    if [[ ${__bb_own_exit-} == 1 && $(trap -p EXIT) == "trap -- '__bb_close' EXIT" ]]; then
+        trap - EXIT
+    fi
+    __bb_own_exit=0 __bb_mode=off
 }
 
 __bb_enable() {
@@ -496,6 +555,10 @@ __bb_enable() {
         PROMPT_COMMAND+=$'\n'__bb_prompt
     else
         PROMPT_COMMAND=__bb_prompt
+    fi
+    if [[ $1 == dock && -z $(trap -p EXIT) ]]; then
+        trap __bb_close EXIT
+        __bb_own_exit=1
     fi
     __bb_mode=$1
 }

@@ -1,0 +1,21 @@
+name: BashBuddy checks
+on:
+  push:
+    paths: ['mochi.sh', 'tests/**', '.github/workflows/checks.yml']
+  pull_request:
+    paths: ['mochi.sh', 'tests/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Syntax and state transitions
+        run: bash -n mochi.sh && bash tests/state.sh
+      - name: Interactive Bash in a pseudo-terminal
+        run: python3 tests/terminal.py

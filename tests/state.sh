@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+export HOME
+HOME=$(mktemp -d)
+trap 'rm -rf -- "$HOME"' EXIT
+export BASHBUDDY_FILE="$HOME/save"
+source ./mochi.sh
+# Sourcing a script should leave non-interactive shells alone.
+[[ ! -e $BASHBUDDY_FILE && -z ${PROMPT_COMMAND-} ]]
+now=1800000005
+__bb_clock() { __bb_now=$now; }
+mochi status
+[[ $__bb_bond == 0 && ! -e $BASHBUDDY_FILE ]]
+mochi pet
+mochi pet
+mochi feed
+mochi five
+[[ $__bb_food == 81 && $__bb_energy == 70 && $__bb_bond == 12 ]]
+now=1800000030
+mochi five
+[[ $__bb_event == bonus && $__bb_bond == 20 ]]
+mochi sleep
+now=$((now+100))
+mochi status
+mochi status
+[[ $__bb_energy == 80 && $__bb_nap == 1 ]]
+mochi wake
+now=$((now+86400))
+mochi status
+[[ $__bb_food == 0 && $__bb_energy == 100 && $__bb_bond == 20 ]]
+
+# No external commands are necessary after the shell starts.
+( PATH=/missing; mochi pet; mochi status; __bb_draw 1 >/dev/null )
+mochi status
+[[ $__bb_bond == 23 ]]
+for mode in idle blink love sleep eat five ask oops; do
+    __bb_pose_id=$mode
+    for frame in 1 4 14; do
+        __bb_frame=$frame
+        __bb_draw 1 > "$HOME/frame"
+        [[ $(wc -l < "$HOME/frame") == 6 ]]
+    done
+done
+
+# Multiple shells must not collect the same pat twice.
+export BASHBUDDY_FILE="$HOME/shared"
+printf '%s\n' "$now 60 80 0 0 0" > "$BASHBUDDY_FILE"
+pids=()
+for i in {1..8}; do
+    bash ./mochi.sh pet >/dev/null &
+    pids+=("$!")
+done
+for id in "${pids[@]}"; do wait "$id"; done
+[[ $(wc -l < "$BASHBUDDY_FILE") == 9 ]]
+[[ $(bash ./mochi.sh status) == *'Bond 3 '* ]]
+# Save data is never interpreted as shell code.
+printf '%s\n' '5 $(touch bad) 2 3 4 5' > "$BASHBUDDY_FILE"
+if bash ./mochi.sh status 2>/dev/null; then exit 1; fi
+[[ ! -e bad ]]
+unset BASHBUDDY_FILE
+mkdir -p "$HOME/.mochi-kitten"
+printf '%s\n' "$now 92 15 85 0 1" 'sleep' > "$HOME/.mochi-kitten/save"
+[[ $(bash ./mochi.sh status) == *'Bond 85 '* ]]
+echo 'All state and sprite checks passed.'

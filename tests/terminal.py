@@ -16,7 +16,7 @@ def run(array):
         pid, fd = pty.fork()
         if pid == 0:
             os.environ.update(HOME=home, TERM='xterm-256color', LC_ALL='C.UTF-8',
-                              PS1='TEST> ', HISTFILE='/dev/null')
+                              PS1='BOOT> ', HISTFILE='/dev/null')
             for name in ['NO_COLOR', 'PROMPT_COMMAND', 'BASHBUDDY_MODE', 'BASHBUDDY_FILE']:
                 os.environ.pop(name, None)
             if os.getenv('TEST_BASH42'):
@@ -48,6 +48,8 @@ def run(array):
 
         def resize(cols):
             size(cols)
+            if os.getenv('TEST_BASH42'):
+                time.sleep(0.3)  # Docker relays the size to the inner PTY.
             # SIGWINCH may redisplay the old Readline prompt. Synchronize with
             # a marker absent from echoed input before reading the next command.
             send(r"printf '\136SYNC\136\n'" + '\n')
@@ -58,6 +60,9 @@ def run(array):
 
         try:
             size(78)
+            # Some entrypoints clear the inherited PS1. Use a split literal
+            # so the echoed command cannot be mistaken for a new prompt.
+            send("PS1='TE''ST> '\n")
             until()
             hook = 'PROMPT_COMMAND=(true)' if array else "PROMPT_COMMAND='true'"
             command(hook)

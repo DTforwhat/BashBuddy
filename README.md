@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="assets/mochi.gif" width="840" alt="BashBuddy — Mochi, an orange pixel kitten with a mint collar, blinks and raises a paw">
+  <img src="assets/mochi.gif" width="980" alt="BashBuddy — Mochi, an orange kitten, blinks and offers a high five from the windowsill">
 </p>
 
 <h1 align="center">BashBuddy</h1>
-<p align="center"><strong>A tiny kitten that lives beside your Bash prompt.</strong></p>
+<p align="center"><strong>A little orange kitten for your Bash prompt.</strong></p>
 <p align="center">Bash 4.2+ · One script · No tmux · No background process</p>
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
@@ -21,38 +21,47 @@ In an interactive **Bash** shell, run
 ```bash
 git clone https://github.com/DTforwhat/BashBuddy.git "$HOME/BashBuddy"
 source "$HOME/BashBuddy/mochi.sh"
-bashbuddy show
+bashbuddy dock
 ```
 
-The first command downloads the repository. Only [`mochi.sh`](mochi.sh) is needed at runtime. You can also save just that file and source it from its location. Running `bash mochi.sh` on its own prints a status report. **Source the file** to put Mochi in the current prompt.
-
-To start automatically, add this line once at the **end** of `~/.bashrc`, after your prompt theme.
+Already cloned the repository? Update and reload it in your current shell.
 
 ```bash
+git -C "$HOME/BashBuddy" pull --ff-only
+source "$HOME/BashBuddy/mochi.sh"
+bashbuddy dock
+```
+
+Only [`mochi.sh`](mochi.sh) is needed at runtime. **Source the file** in Bash to install the prompt hook. Running `bash mochi.sh` prints a status report.
+
+To start with the dock in every new window, add these lines once at the end of `~/.bashrc`, after your prompt theme.
+
+```bash
+BASHBUDDY_MODE=dock
 [[ $- == *i* && -r "$HOME/BashBuddy/mochi.sh" ]] && source "$HOME/BashBuddy/mochi.sh"
 ```
 
 ## Where Mochi sits
 
-![Inline shows a tiny kitten beside the prompt. Side draws three rows of pixel art at the right above the next command.](assets/layouts.svg)
+![Dock mode with Mochi resting her paws on the upper edge of the Bash input line](assets/layouts.svg)
 
 | Command | What happens |
 | --- | --- |
-| `bashbuddy inline` | Default. A one-line face sits before your existing prompt. |
-| `bashbuddy side` | A small pixel kitten appears at the right above each new prompt. This uses scrollback and keeps the input line clear. |
-| `bashbuddy show` | Print a full-body portrait and current stats once. |
-| `bashbuddy play` | Open the animated interaction view in the current terminal. Press **Q** to return. |
-| `bashbuddy off` | Remove the prompt pet in this shell. Your save remains. |
-| `bashbuddy on` | Bring back the inline kitten. |
+| `bashbuddy dock` | Move each new prompt to the bottom of the terminal. Mochi rests her paws on the top edge of the input box. |
+| `bashbuddy side` or `bashbuddy sill` | Show the same 28-column, six-row windowsill on the right above the prompt, wherever it appears. |
+| `bashbuddy mini` | Draw a smaller, three-row kitten on the right. |
+| `bashbuddy inline` or `bashbuddy on` | Put a tiny face beside your usual prompt. This is the default. |
+| `bashbuddy show` | Print a portrait and current stats once. |
+| `bashbuddy play` | Animate the windowsill in dock and side modes, or the portrait in other modes. Press **Q** to return. |
+| `bashbuddy off` | Remove the prompt hook in this shell. Your save remains. |
 
-**Why the cat stays out of your typing.** BashBuddy draws when Bash prepares a prompt. Neither layout starts a writer that competes with Readline, your editor, or command output. The terminal itself can blink the tail tip while you type. Some terminals ignore blink. The full animation runs only during `bashbuddy play`, which temporarily takes keyboard input. Side mode is part of the terminal transcript, not a pinned sidebar.
+### How the dock works
 
-For a permanent preference, put these optional settings **before** the source line in `~/.bashrc`.
+BashBuddy draws the frame when Bash asks for the next command. **Readline still handles typing, history and completion.** Long commands wrap normally and may replace the right edge of the frame. Commands and full-screen programs can use the entire terminal. Earlier frames stay in scrollback.
 
-```bash
-BASHBUDDY_MODE=side    # inline, side or off
-BASHBUDDY_TAIL=off     # disable terminal blink
-```
+Mochi changes pose between commands. Terminals that support blinking text can blink her tail tip as you type. Set `BASHBUDDY_TAIL=off` to disable this. Full animation runs only in `bashbuddy play`, which takes keyboard input until you quit.
+
+For a different startup layout, set `BASHBUDDY_MODE` to `inline`, `side`, `mini` or `off` before sourcing. Each window can use a different layout.
 
 ## Care for Mochi
 
@@ -67,7 +76,7 @@ Use `bashbuddy` or the shorter `mochi` command. If you already have a `mochi` al
 | `bashbuddy status` | — | Show bond, food and energy. |
 | `bashbuddy help` | — | List commands. |
 
-**First trick:** try `bashbuddy pet`, `bashbuddy feed`, then `bashbuddy five`. With a fresh save, that's 12 bond — enough for Mochi to start asking for high fives. At 40 she shows affection on her own. At 80 she asks to play more often.
+**First trick** — try `bashbuddy pet`, `bashbuddy feed`, then `bashbuddy five`. With a fresh save, that's 12 bond — enough for Mochi to start asking for high fives. At 40 she shows affection on her own. At 80 she asks to play more often.
 
 Food drops by one point every ten minutes. Energy returns by one point every two minutes awake or every five seconds asleep. Time away counts. **Bond never decays, and Mochi never ages or dies.**
 
@@ -79,13 +88,14 @@ If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fie
 
 - To keep a separate kitten, set `BASHBUDDY_FILE="$HOME/.mochi-work"` before sourcing. Pick a new path in a private, writable directory.
 - Saves contain pet state and actions. BashBuddy does not record your shell commands, read your history or use the network.
-- To uninstall, run `bashbuddy off` and remove the source line from `~/.bashrc`. Existing saves stay in place.
+- To uninstall, run `bashbuddy off` and remove the BashBuddy lines from `~/.bashrc`. Existing saves stay in place.
 
 ## Troubleshooting
 
 - **No kitten?** Check `echo "$BASH_VERSION"` and source the file in Bash, not `sh`. Put the source line after any theme that replaces `PROMPT_COMMAND`.
-- **Small window?** Side mode falls back to inline below 42 columns or 16 rows. The prompt pet hides below 28 columns. Play mode needs at least 42 × 12.
-- **Misaligned pixels?** Use a UTF-8 locale, a 256-color terminal and a monospace font with single-cell block characters. Set `NO_COLOR=1` for plain-text prompts.
+- **Small window?** Dock, side and mini fall back to inline below 42 columns or 16 rows. The prompt pet hides below 28 columns. Play mode needs at least 42 × 12.
+- **Multiline prompt?** Dock temporarily uses a single-line prompt when it detects a newline or a literal `\n` in `PS1`. Switch to `bashbuddy side` or `bashbuddy off` to restore the original prompt.
+- **Misaligned pixels?** Use a UTF-8 locale, a 256-color terminal and a monospace font with single-cell block characters. Set `NO_COLOR=1` for plain-text prompts. Dock then falls back to inline.
 - **Save error?** Check that the journal is a readable regular file owned by your user. BashBuddy refuses symbolic links and does not run save data as code.
 
 ## Development

@@ -1,19 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="224" viewBox="0 0 840 224" role="img" aria-labelledby="title desc">
-  <title id="title">BashBuddy prompt layouts</title>
-  <desc id="desc">The single-line kitten sits to the left of a normal shell prompt. The three-row kitten sits at the far right, above a full-width input line.</desc>
-  <rect width="840" height="224" rx="12" fill="#181920"/>
-  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="19" fill="#ffffd7">
-    <text x="30" y="34" font-size="14" fill="#5fd7af" letter-spacing="2">INLINE</text>
-    <path d="M0 90H840" stroke="#ffffd7" stroke-opacity=".12"/>
-    <text x="30" y="66"><tspan fill="#ff875f">▟o.o▙~</tspan>  ~/work $ <tspan fill="#ffffd7">bashbuddy side</tspan></text>
-    <text x="30" y="126" font-size="14" fill="#5fd7af" letter-spacing="2">SIDE</text>
-    <text x="30" y="198">~/work $ <tspan>git status</tspan></text>
-    <path d="M252 181h10v20h-10z" fill="#5fd7af"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" width="840" height="248" role="img" aria-labelledby="title desc">
+  <title id="title">BashBuddy dock mode</title>
+  <desc id="desc">An orange kitten rests both front paws over the top edge of the Bash input line. The previous command and its output are above the prompt.</desc>
+  <rect width="840" height="248" rx="12" fill="#181920"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, DejaVu Sans Mono, monospace" font-size="16" fill="#ffffd7">
+    <text x="30" y="35"><tspan fill="#5fd7af">~/BashBuddy</tspan> $ git branch --show-current</text>
+    <text x="30" y="59">main</text>
+    <text x="65" y="215" textLength="221" lengthAdjust="spacingAndGlyphs"><tspan fill="#5fd7af">~/BashBuddy</tspan> $ git status</text>
   </g>
-  <g transform="translate(679 106) scale(11)" shape-rendering="crispEdges">
-    <path fill="#ff875f" d="M1 0h1v1h-1zM7 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1z"/>
-    <path fill="#ffffd7" d="M10 0h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM4 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1z"/>
-    <path fill="#121212" d="M2 2h1v1h-1zM6 2h1v1h-1zM4 3h1v1h-1z"/>
-    <path fill="#5fd7af" d="M3 4h1v1h-1zM5 4h1v1h-1z"/>
+  <g fill="none" stroke="#5fd7af" stroke-width="2">
+    <path d="M55 219H46Q35 219 35 208V199Q35 189 46 189H490M770 189H794Q805 189 805 200V208Q805 219 794 219"/>
+    <path d="M307 219H794" opacity=".45" stroke-width="1"/>
+  </g>
+  <rect x="291" y="201" width="9" height="17" fill="#ffffd7"/>
+  <g transform="translate(490 79) scale(10)" shape-rendering="crispEdges">
+    <path fill="#ff875f" d="M8 1h1v1h-1zM16 1h1v1h-1zM8 2h2v1h-2zM15 2h2v1h-2zM8 3h9v1h-9zM19 3h2v1h-2zM7 4h11v1h-11zM20 4h2v1h-2zM7 5h2v1h-2zM10 5h5v1h-5zM16 5h2v1h-2zM20 5h2v1h-2zM6 6h3v1h-3zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h6v1h-6zM6 7h5v1h-5zM14 7h7v1h-7zM7 8h4v1h-4zM14 8h4v1h-4zM7 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM7 10h1v1h-1zM10 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1z"/>
+    <path fill="#ffffd7" d="M4 0h1v1h-1zM3 1h3v1h-3zM19 1h2v1h-2zM4 2h1v1h-1zM19 2h2v1h-2zM11 6h3v1h-3zM24 6h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM11 8h3v1h-3zM8 9h2v1h-2zM11 9h3v1h-3zM15 9h2v1h-2zM8 10h2v1h-2zM15 10h2v1h-2zM8 11h2v1h-2zM15 11h2v1h-2z"/>
+    <path fill="#121212" d="M9 5h1v1h-1zM15 5h1v1h-1zM9 6h1v1h-1zM15 6h1v1h-1zM12 7h1v1h-1z"/>
+    <path fill="#5fd7af" d="M1 0h1v1h-1zM26 0h1v1h-1zM1 1h1v1h-1zM26 1h1v1h-1zM1 2h1v1h-1zM26 2h1v1h-1zM1 3h1v1h-1zM26 3h1v1h-1zM1 4h6v1h-6zM18 4h2v1h-2zM22 4h5v1h-5zM1 5h1v1h-1zM26 5h1v1h-1zM1 6h1v1h-1zM26 6h1v1h-1zM1 7h1v1h-1zM26 7h1v1h-1zM1 8h1v1h-1zM26 8h1v1h-1zM0 9h7v1h-7zM18 9h10v1h-10zM0 10h7v1h-7zM11 10h3v1h-3zM18 10h10v1h-10z"/>
   </g>
 </svg>

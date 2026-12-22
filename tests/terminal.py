@@ -23,7 +23,7 @@ def run(array):
                 os.execvp('docker', ['docker', 'run', '--rm', '-it', '--network=none',
                     '-v', os.getcwd()+':/work:ro', '-w', '/work', '-e', 'HOME=/tmp',
                     '-e', 'PS1', '-e', 'TERM', '-e', 'LC_ALL', '-e', 'HISTFILE',
-                    'bash:4.2', 'bash', '--noprofile', '--norc', '-i'])
+                    'bash:4.2', 'timeout', '-s', 'KILL', '35', 'bash', '--noprofile', '--norc', '-i'])
             os.execlp('bash', 'bash', '--noprofile', '--norc', '-i')
 
         def send(data):
@@ -100,12 +100,21 @@ def run(array):
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)
         finally:
-            os.close(fd)
+            # An interactive PID 1 can ignore HUP. Explicitly leave the
+            # disposable test shell and bound cleanup even on an assertion.
             try:
-                os.kill(pid, signal.SIGHUP)
-            except ProcessLookupError:
+                send('exit\n')
+                for _ in range(30):
+                    if os.waitpid(pid, os.WNOHANG)[0]:
+                        break
+                    time.sleep(.05)
+                else:
+                    os.kill(pid, signal.SIGKILL)
+                    os.waitpid(pid, 0)
+            except (ChildProcessError, OSError):
                 pass
-            os.waitpid(pid, 0)
+            finally:
+                os.close(fd)
 
 run(False)
 if not os.getenv('TEST_BASH42'):

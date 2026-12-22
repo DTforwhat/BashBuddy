@@ -193,7 +193,7 @@ __bb_portrait() {
         '.ookoooookoo.'
         'oookowwwokooo'
         'ooooowkwooooo'
-        '.ootttwtttoo.'
+        '.oooowwwoooo.'
         '.ooowwwwwooo.'
         '..ww.....ww..'
     )
@@ -248,7 +248,7 @@ __bb_windowsill() {
         '.t.....ookoooookoo..oo....t.'
         '.t....oookowwwokoooooo..w.t.'
         '.t....ooooowkwooooooo.....t.'
-        '.t.....ootttwtttoo........t.'
+        '.t.....oooowwwoooo........t.'
         'tttttttowwowwwowwotttttttttt'
         '.ttttttowwotttowwottttttttt.'
         '........ww.....ww...........'
@@ -304,12 +304,16 @@ __bb_draw() {
     if [[ $mode == side ]]; then
         width=28
         __bb_windowsill
+        if [[ ${3-} == dock ]]; then
+            __bb_ink 10 0 t
+            __bb_ink 10 27 t
+        fi
     elif [[ $mode == mini ]]; then
         width=12 height=6
-        art=('.o.....o..w.' '.ooooooo..o.' 'ookoookoo.o.' 'ooowkwooooo.' '.ootwtoo....' '.ww...ww....')
+        art=('.o.....o..w.' '.ooooooo..o.' 'ookoookoo.o.' 'ooowkwooooo.' '.oowwwoo....' '.ww...ww....')
         case $__bb_pose_id in
             sleep|blink) art[2]='okkkokkko.o.'; art[0]='.o.....o....' ;;
-            ask|five) art[3]='wwowkwooooo.'; art[4]='wootwtoo....' ;;
+            ask|five) art[3]='wwowkwooooo.'; art[4]='woowwwoo....' ;;
             love|eat) art[2]='okokokoko.o.' ;;
             oops) art[3]='ooowwwooooo.' ;;
         esac
@@ -330,7 +334,14 @@ __bb_draw() {
                 row+=${__bb_cells[$key]}
             fi
         done
-        printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
+        if [[ ${3-} == dock ]] && (( y == height-2 )); then
+            # Extend the ledge under the paws, leaving the last column unused.
+            local rule
+            printf -v rule '%*s' "$((offset-2))" ''
+            printf '\r\e[38;5;79m╭%s%s\e[0;38;5;79m──╮\e[0m\r\n' "${rule// /─}" "$row"
+        else
+            printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
+        fi
     done
 }
 
@@ -361,7 +372,10 @@ __bb_visit() (
         if (( __bb_last != __bb_now )); then __bb_sync || exit 1; fi
         __bb_pose
         if (( first )); then first=0; else printf '\r\e[9A'; fi
-        if [[ $__bb_mode == side ]]; then __bb_draw 7 side; else __bb_draw 11; fi
+        case $__bb_mode in
+            side|dock) __bb_draw 7 side ;;
+            *) __bb_draw 11 ;;
+        esac
         printf '\e[K  Bond %3d     Food %3d     Energy %3d\r\n' "$__bb_bond" "$__bb_food" "$__bb_energy"
         printf '\e[K  %s\r\n\e[K  [P]et [F]eed [H]i-five [S]leep [Q]uit\r\n' "$__bb_text"
         __bb_frame=$((__bb_frame+1))
@@ -382,12 +396,36 @@ __bb_visit() (
     done
 )
 
+# Make seven fresh rows before positioning the prompt. If we are already
+# near the bottom, these line feeds scroll previous output out of the way.
+# CUD clamps at the bottom; the six art rows then end on the last input row.
+__bb_dock() {
+    local cols=$1
+    printf '\r\n\n\n\n\n\n\n\e[999B\e[6A\r'
+    __bb_draw "$((cols-31))" side dock
+    # Underline empty cells on the input row itself. Readline replaces them
+    # as the user types. Nothing below the cursor can cover command output.
+    printf '\e[0;2;4;38;5;79m%*s\e[0;38;5;79m╯\e[0m\r' "$((cols-2))" ''
+    __bb_prefix='\[\e[38;5;79m\]╰─\[\e[0m\] '
+    # A literal two-line prompt would push the input through the lower edge.
+    # Temporarily use a one-line path and restore the theme on the next hook.
+    if [[ ${PS1-} == *$'\n'* || ${PS1-} == *'\n'* ]]; then
+        __bb_saved_multiline=$PS1
+        __bb_dock_ps1=$__bb_prefix'\u@\h:\W\$ '
+        PS1=$__bb_dock_ps1
+    else
+        PS1=$__bb_prefix${PS1-}
+    fi
+}
+
 # Only render between commands. Never draw over a line being edited.
 __bb_strip() {
-    if [[ -n $__bb_prefix && ${PS1-} == "$__bb_prefix"* ]]; then
+    if [[ -n ${__bb_dock_ps1-} && ${PS1-} == "$__bb_dock_ps1" ]]; then
+        PS1=$__bb_saved_multiline
+    elif [[ -n $__bb_prefix && ${PS1-} == "$__bb_prefix"* ]]; then
         PS1=${PS1#"$__bb_prefix"}
     fi
-    __bb_prefix=
+    __bb_prefix= __bb_dock_ps1= __bb_saved_multiline=
 }
 
 __bb_prompt() {
@@ -397,6 +435,10 @@ __bb_prompt() {
     __bb_sync || return 0
     __bb_frame=$((__bb_frame+1))
     __bb_pose "$rc"
+    if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 16 )) && __bb_color_ok; then
+        __bb_dock "$cols"
+        return 0
+    fi
     if [[ $__bb_mode == side || $__bb_mode == mini ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
         # A fresh line protects command output without a trailing newline.
         printf '\r\n'
@@ -464,9 +506,9 @@ function bashbuddy {
         off) __bb_unhook; return ;;
         inline|on) __bb_enable inline; return ;;
         side|sill) __bb_enable side; return ;;
-        mini) __bb_enable mini; return ;;
+        mini|dock) __bb_enable "$cmd"; return ;;
         help|-h|--help)
-            printf '%s\n' 'bashbuddy inline | side (sill) | mini | off' \
+            printf '%s\n' 'bashbuddy dock | inline | side (sill) | mini | off' \
                 'bashbuddy status | show | play' \
                 'bashbuddy pet | feed | five | sleep | wake'
             return ;;
@@ -504,6 +546,7 @@ elif [[ $- == *i* && -t 1 && ${TERM:-dumb} != dumb ]]; then
         off) __bb_unhook ;;
         side|sill) __bb_enable side ;;
         mini) __bb_enable mini ;;
+        dock) __bb_enable dock ;;
         *) __bb_enable inline ;;
     esac
 fi

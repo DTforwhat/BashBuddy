@@ -109,11 +109,27 @@ def run(array):
             assert out.count(b'\x1b[49G') == 6, repr(out)
             out = command('BASHBUDDY_TAIL=off')
             assert b'\x1b[5;38;5;' not in out
+            out = command('bashbuddy dock')
+            assert b'\x1b[999B\x1b[6A\r' in out, repr(out)
+            assert out.count(b'\x1b[47G') == 5, repr(out)
+            assert '╭'.encode() in out and '──╮'.encode() in out
+            assert '╯'.encode() in out and '╰─'.encode() in out
+            out = command('printf "END_OF_OUTPUT"')
+            assert b'END_OF_OUTPUT\r' in out
+            send('printf "dock=%s" ' + 'x'*125 + 'a\x7fb\n')
+            assert b'dock=' + b'x'*125 + b'b' in until()
+            send('\x1b[A\n')
+            assert b'dock=' + b'x'*125 + b'b' in until()
+            resize(38)
+            assert b'\x1b[999B' not in command('true')
+            resize(78)
+            assert b'\x1b[999B' in command('true')
             send('bashbuddy play\n')
             assert until(b'[Q]uit').count(b'\x1b[7G') >= 6
             send('q')
             until()
             out = command('bashbuddy off')
+            assert b'\x1b[999B' not in out and b'\x1b[47G' not in out
             assert '▟'.encode() not in out and b'\x1b[65G' not in out and b'\x1b[49G' not in out, repr(out)
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)

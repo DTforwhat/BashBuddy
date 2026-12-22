@@ -40,6 +40,7 @@ check_window() {
     __bb_windowsill
     [[ ${#art[@]} == 12 ]]
     for line in "${art[@]}"; do [[ $line =~ ^[.owkt]{28}$ ]]; done
+    [[ ${art[8]:6:13} != *t* ]]
     # Both paws extend past the ledge, except when one paw is raised.
     [[ ${art[9]:0:7} == ttttttt && ${art[11]:15:2} == ww ]]
     case $__bb_pose_id in
@@ -56,11 +57,25 @@ for mode in idle blink love sleep eat five ask oops; do
         __bb_draw 1 side > "$HOME/frame"
         [[ $(wc -l < "$HOME/frame") == 6 ]]
         __bb_draw 1 mini > "$HOME/frame"
+        [[ $(<"$HOME/frame") != *'5;79m'* && $(<"$HOME/frame") != *'5;79;'* ]]
         [[ $(wc -l < "$HOME/frame") == 3 ]]
+        __bb_portrait
+        [[ ${art[9]} != *t* ]]
         __bb_draw 1 > "$HOME/frame"
         [[ $(wc -l < "$HOME/frame") == 6 ]]
     done
 done
+
+# Compact a multiline prompt only while docked.
+(
+    PS1='first\nsecond'
+    saved=$PS1
+    __bb_pose_id=idle
+    __bb_dock 78 >/dev/null
+    [[ $PS1 != "$saved" && $PS1 != *'\n'* ]]
+    __bb_strip
+    [[ $PS1 == "$saved" ]]
+)
 
 # Multiple shells must not collect the same pat twice.
 export BASHBUDDY_FILE="$HOME/shared"

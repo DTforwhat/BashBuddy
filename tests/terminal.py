@@ -19,6 +19,11 @@ def run(array):
                               PS1='TEST> ', HISTFILE='/dev/null')
             for name in ['NO_COLOR', 'PROMPT_COMMAND', 'BASHBUDDY_MODE', 'BASHBUDDY_FILE']:
                 os.environ.pop(name, None)
+            if os.getenv('TEST_BASH42'):
+                os.execvp('docker', ['docker', 'run', '--rm', '-it', '--network=none',
+                    '-v', os.getcwd()+':/work:ro', '-w', '/work', '-e', 'HOME=/tmp',
+                    '-e', 'PS1', '-e', 'TERM', '-e', 'LC_ALL', '-e', 'HISTFILE',
+                    'bash:4.2', 'bash', '--noprofile', '--norc', '-i'])
             os.execlp('bash', 'bash', '--noprofile', '--norc', '-i')
 
         def send(data):
@@ -26,7 +31,7 @@ def run(array):
 
         def until(target=b'TEST> '):
             buf = b''
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
                 if select.select([fd], [], [], 0.2)[0]:
                     buf += os.read(fd, 65536)
@@ -56,6 +61,8 @@ def run(array):
             until()
             hook = 'PROMPT_COMMAND=(true)' if array else "PROMPT_COMMAND='true'"
             command(hook)
+            if array:
+                command('alias mochi="echo previous-mochi"')
             out = command('source ./mochi.sh')
             assert out.count('▟'.encode()) == 1, repr(out)
             out = command('source ./mochi.sh')
@@ -72,18 +79,24 @@ def run(array):
             assert b'value=' + b'x'*125 + b'b' in out, repr(out)
             send('aborted\x03')
             until()
-            assert b'Bond +3' in command('mochi pet')
+            if array:
+                assert b'previous-mochi' in command('mochi')
+            assert b'Bond +3' in command('bashbuddy pet')
             resize(24)
             assert '▟'.encode() not in command('true')
             resize(78)
-            out = command('mochi side')
-            assert b'\x1b[59G' in out, repr(out)
-            send('mochi play\n')
+            out = command('bashbuddy side')
+            assert b'\x1b[65G' in out, repr(out)
+            assert out.count(b'\x1b[65G') == 3
+            assert b'\x1b[5;38;5;' in out
+            out = command('BASHBUDDY_TAIL=off')
+            assert b'\x1b[5;38;5;' not in out
+            send('bashbuddy play\n')
             until(b'[Q]uit')
             send('q')
             until()
-            out = command('mochi off')
-            assert '▟'.encode() not in out and b'\x1b[59G' not in out, repr(out)
+            out = command('bashbuddy off')
+            assert '▟'.encode() not in out and b'\x1b[65G' not in out, repr(out)
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)
         finally:
@@ -95,5 +108,6 @@ def run(array):
             os.waitpid(pid, 0)
 
 run(False)
-run(True)
+if not os.getenv('TEST_BASH42'):
+    run(True)
 print('Readline, status, interrupt, resize, play and hook cleanup passed.')

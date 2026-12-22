@@ -21,3 +21,5 @@ jobs:
         run: python3 tests/terminal.py
       - name: State and sprite checks on Bash 4.2
         run: docker run --rm -v "$PWD:/work:ro" -w /work bash:4.2 bash tests/state.sh
+      - name: Interactive Bash 4.2 over a pseudo-terminal
+        run: TEST_BASH42=1 python3 tests/terminal.py

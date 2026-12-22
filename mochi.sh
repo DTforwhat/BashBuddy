@@ -12,7 +12,8 @@ __bb_file=${BASHBUDDY_FILE:-${HOME:-}/.bashbuddy-mochi-v1}
 __bb_seen=0
 __bb_last=0
 __bb_frame=0
-__bb_mode=${__bb_mode:-inline}
+__bb_mode=${__bb_mode:-dock}
+__bb_layout=${BASHBUDDY_DOCK:-${__bb_layout:-auto}}
 __bb_prefix=${__bb_prefix-}
 __bb_has_ps0=$((BASH_VERSINFO[0] > 4 || BASH_VERSINFO[1] >= 4))
 
@@ -131,14 +132,14 @@ __bb_record() {
     __bb_sync
 }
 
-# The four swatches are tangerine, cream, ink and mint. A cell contains two
+# Tangerine, cream, ink, mint and rose. A cell contains two
 # pixels; empty halves use the terminal's own background, even in light themes.
 declare -A __bb_cells=()
 __bb_palette() {
     local a b cell
-    local -A c=([o]=209 [w]=230 [k]=233 [t]=79)
-    for a in . o w k t; do
-        for b in . o w k t; do
+    local -A c=([o]=209 [w]=230 [k]=233 [t]=79 [h]=204)
+    for a in . o w k t h; do
+        for b in . o w k t h; do
             case "$a$b" in
                 ..) cell=$'\e[0m ' ;;
                 .?) printf -v cell '\e[0;38;5;%dm▄' "${c[$b]}" ;;
@@ -189,7 +190,7 @@ __bb_portrait() {
     body=(
         '..o.......o..'
         '..oo.....oo..'
-        '..ooooooooo..'
+        '..ooo...ooo..'
         '.ooooooooooo.'
         '.ookoooookoo.'
         'oookowwwokooo'
@@ -237,68 +238,61 @@ __bb_ink() {
     art[row]="${art[row]:0:col}$pixels${art[row]:col+${#pixels}}"
 }
 
-# Keep one row of orange fur between the eyes and the two-pixel paws.
+# The ears, expressions and raised paw all fit the 13-column face.
+# Keep one row of orange fur above both resting paws.
 __bb_windowsill() {
-    local speed=3
+    # The sparkle ends on row 3. Row 4 stays clear above the forehead.
     art=(
-        '....w.......................'
-        '...www..o.......o..ww.......'
-        '....w...oo.....oo..ww.......'
-        '........ooooooooo..oo.......'
-        '.......ooooooooooo..oo......'
-        '.......ookoooookoo..oo......'
-        '......oookowwwokoooooo..w...'
-        '......ooooowkwooooooo.......'
-        '......oowwowwwowwoo.........'
-        '........ww.....ww...........'
+        '.............'
+        '......w......'
+        '.....www.....'
+        '..o...w...o..'
+        '..oo.....oo..'
+        '..ooooooooo..'
+        '.ooooooooooo.'
+        '.ookoooookoo.'
+        'oookowwwokooo'
+        'ooooowkwooooo'
+        'oowwowwwowwoo'
+        '..ww.....ww..'
     )
-    if (( __bb_frame%37 == 14 )); then __bb_ink 1 8 .; fi
+    if (( __bb_frame%37 == 14 )); then __bb_ink 3 2 .; fi
     case $__bb_pose_id in
-        blink)
-            __bb_ink 5 6 .ooooooooooo.
-            __bb_ink 6 6 ookkkwwwkkkoo ;;
-        sleep)
-            speed=10
-            __bb_ink 0 3 ...
-            __bb_ink 1 3 .w..............
-            __bb_ink 2 3 .....o.......o..
-            __bb_ink 3 6 ..oo.....oo..
-            __bb_ink 4 6 ..ooooooooo..
-            __bb_ink 5 6 .ooooooooooo.
-            __bb_ink 6 6 ookkkwwwkkkoo ;;
+        blink|sleep)
+            if [[ $__bb_pose_id == sleep ]]; then
+                art[1]='.............'
+                art[2]='.............'
+                art[3]='.............'
+                art[4]='..o...w...o..'
+                art[5]='..oo.....oo..'
+                art[6]='..ooooooooo..'
+            fi
+            art[7]='.ooooooooooo.'
+            art[8]='ookkkwwwkkkoo' ;;
         love|five)
-            speed=2
-            __bb_ink 0 3 o.o
-            __bb_ink 1 3 ooo
-            __bb_ink 2 3 .o.
-            __bb_ink 6 6 ookokwwwkokoo ;;
+            __bb_ink 1 5 h.h
+            __bb_ink 2 5 hhh
+            __bb_ink 3 5 .h.
+            art[8]='ookokwwwkokoo' ;;
         eat|oops)
-            __bb_ink 7 11 www
-            if [[ $__bb_pose_id == eat ]] && (( __bb_frame%2 )); then __bb_ink 8 11 wkw; fi ;;
+            __bb_ink 9 5 www
+            if [[ $__bb_pose_id == eat ]] && (( __bb_frame%2 )); then __bb_ink 10 5 wkw; fi ;;
     esac
     if [[ $__bb_pose_id == ask || $__bb_pose_id == five ]]; then
-        __bb_ink 5 3 .ww.
-        __bb_ink 6 3 woow
-        __bb_ink 7 3 .wwo
-        __bb_ink 8 8 oo
-        __bb_ink 9 8 ..
-    fi
-    if (( (__bb_frame/speed)%2 )); then
-        __bb_ink 1 19 ..w
-        __bb_ink 2 19 .ww
-        __bb_ink 3 19 .oo
-        __bb_ink 4 19 ..o
+        __bb_ink 5 0 .ww
+        __bb_ink 6 0 woow
+        __bb_ink 7 0 .ww
+        __bb_ink 10 2 oo
+        __bb_ink 11 2 ..
     fi
 }
 
 __bb_draw() {
-    local x y key row start=0 height=12 width=18 offset=${1:-1} mode=${2:-portrait}
+    local x y key row height=12 width=18 offset=${1:-1} mode=${2:-portrait}
     local -a art
     if [[ $mode == side || $mode == dock ]]; then
-        width=28 height=10
+        width=13
         __bb_windowsill
-        # Omit the three transparent columns on each side of the dock art.
-        if [[ $mode == dock ]]; then start=3 width=25; fi
     elif [[ $mode == mini ]]; then
         width=12 height=6
         art=('.o.....o..w.' '.ooooooo..o.' 'ookoookoo.o.' 'ooowkwooooo.' '.oowwwoo....' '.ww...ww....')
@@ -314,13 +308,10 @@ __bb_draw() {
     [[ -n ${__bb_cells[oo]-} ]] || __bb_palette
     for ((y=0; y<height; y+=2)); do
         row=
-        for ((x=start; x<width; x++)); do
+        for ((x=0; x<width; x++)); do
             key=${art[y]:x:1}${art[y+1]:x:1}
             if [[ $mode == dock && $key == .. ]] && (( y == height-2 )); then
                 row+=$'\e[0;38;5;79m─'
-            elif [[ ( $mode == side || $mode == dock ) && ${BASHBUDDY_TAIL:-on} == on &&
-                    $key == .w && $__bb_pose_id != sleep ]] && (( y==0 && (x==19 || x==21) )); then
-                row+=$'\e[5;38;5;230;49m▄\e[25m'
             elif [[ $mode == mini && ${BASHBUDDY_TAIL:-on} == on && $key == wo ]] && (( y==0 && x==10 )); then
                 row+=$'\e[5;38;5;230;48;5;209m▀\e[25m'
             else
@@ -329,10 +320,8 @@ __bb_draw() {
         done
         if [[ $mode == dock ]] && (( y == height-2 )); then
             __bb_header "$offset"
-            printf '\e[%dG%s\e[0;38;5;79m──╮\e[0m\r\n' "$offset" "$row"
-        else
-            printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
         fi
+        printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
     done
 }
 
@@ -349,8 +338,7 @@ __bb_details() {
 # This foreground interaction is the only mode that reads input.
 # It leaves the primary screen and cursor mode alone and never starts a job.
 __bb_visit() (
-    local key cmd first=1 rc rows=9
-    [[ $__bb_mode == side || $__bb_mode == dock ]] && rows=8
+    local key cmd first=1 rc
     [[ -t 0 && -t 1 ]] && __bb_color_ok || {
         printf '%s\n' 'Visit needs an interactive UTF-8 color terminal.' >&2
         exit 1
@@ -363,9 +351,9 @@ __bb_visit() (
         __bb_clock
         if (( __bb_last != __bb_now )); then __bb_sync || exit 1; fi
         __bb_pose
-        if (( first )); then first=0; else printf '\r\e[%dA' "$rows"; fi
+        if (( first )); then first=0; else printf '\r\e[9A'; fi
         case $__bb_mode in
-            side|dock) __bb_draw 7 side ;;
+            side|dock) __bb_draw 15 side ;;
             *) __bb_draw 11 ;;
         esac
         printf '\e[K  Bond %3d     Food %3d     Energy %3d\r\n' "$__bb_bond" "$__bb_food" "$__bb_energy"
@@ -431,41 +419,105 @@ __bb_header() {
     printf '\e[0;38;5;230m%s%s\e[38;5;153m%s ' "$fitted" "$sep" "$clock"
 }
 
-# The editing area scrolls independently. Even accepting a wrapped command
-# at the very bottom cannot send the kitten into terminal scrollback.
+# Use terminal identities instead of probing stdin for device replies. A
+# generic xterm-256color TERM alone does not guarantee horizontal margins.
+__bb_right_ok() {
+    case $__bb_layout in
+        right) return 0 ;;
+        top) return 1 ;;
+    esac
+    case ${TERM-} in
+        screen*|tmux*) return 1 ;;
+        xterm-ghostty|ghostty) return 0 ;;
+    esac
+    case ${TERM_PROGRAM-} in
+        ghostty|iTerm.app) return 0 ;;
+    esac
+    [[ ${XTERM_VERSION-} == XTerm\(* || ${VTE_VERSION-} =~ ^[0-9]+$ && ${VTE_VERSION:-0} -ge 8400 ]]
+}
+
+# Commands run in the left columns. Readline and the dock use full width.
+# DECSLRM homes the cursor, so save/restore it around margin changes.
+__bb_reset_margin() {
+    if [[ -n ${__bb_margin-} && -n ${__bb_submitted-} ]]; then
+        printf '\e7\e[?69l\e8' >&2
+        __bb_margin=
+    fi
+}
+
 __bb_dock() {
-    local cols=$1 lines=${LINES:-24} offset=$(($1-25))
-    # Fill the remainder of a partial output line, including a delayed
-    # autowrap. An already empty line stays at the same row after CR.
-    printf '%*s\r\n\n\n\n\n' "$cols" ''
-    # Save the first of four rows above the rule. Only the two bottom rows
-    # scroll during editing. Reset the margins before running each command.
-    printf '\e[%d;%dr\e[%d;1H\e7' "$((lines-1))" "$lines" "$((lines-5))"
+    local cols=$1 lines=${LINES:-24} offset=$(($1-12)) previous_width=${2:-0} i
+    __bb_margin= __bb_wipe=$'\r\e[J'
+    if __bb_right_ok; then
+        # Erase only the rightmost 13 cells of each face row. Never
+        # erase adjacent output. Leave a one-column gutter beside Mochi.
+        __bb_wipe=
+        for ((i=0; i<5; i++)); do
+            __bb_wipe+=$'\e['"$offset"$'G\e[K\e[B'
+        done
+        __bb_wipe+=$'\r\e[J'
+        printf -v __bb_margin '\e7\e[?69h\e[1;%ds\e8' "$((cols-14))"
+    fi
+    # Protect existing full-width output on entry and after a resize.
+    # With an established right margin only the input needs a fresh row.
+    printf '%*s\r\n' "$cols" ''
+    if [[ -z $__bb_margin || $previous_width != "$cols" ]]; then
+        printf '\n\n\n\n\n'
+    fi
+    # Restrict scrolling to the two bottom rows only while editing.
+    printf '\e[%d;%dr\e[%d;1H\e7' "$((lines-1))" "$lines" "$((lines-6))"
     __bb_draw "$offset" dock
-    printf '\e[0;2;4;38;5;79m%*s\e[0;38;5;79m╯\e[0m\r' "$((cols-2))" ''
+    printf '\e[0;2;4;38;5;79m%*s\e[0m\r' "$cols" ''
     __bb_saved_ps1=${PS1-} __bb_saved_ps0=${PS0-} __bb_had_ps0=${PS0+x}
     __bb_dock_ps1='\[\e[38;5;79m\]╰─\[\e[0m\] '
-    __bb_submitted= __bb_width=$cols
-    # xterm reflows the sprite rows (cols-4 cells) and rule (cols-1)
-    # when narrowed. Compute the extra rows at submission, after SIGWINCH.
-    # Move down one before moving up so the distance is never CSI 0 A.
-    __bb_rise='COLUMNS > 0 ? 1 + 4 * ((__bb_width-5) / COLUMNS) + (__bb_width-2) / COLUMNS : 1'
-    case ${TERM-} in screen*|tmux*) __bb_rise=1 ;; esac
-    __bb_erase=$'\e[r\e8\e[B\e['
+    __bb_submitted= __bb_width=$cols __bb_lines=$lines
+    __bb_erase=$'\e[r\e8'$__bb_wipe
     PS1=$__bb_dock_ps1
     if (( __bb_has_ps0 )); then
         # Bash expands PS0 once before a submitted command, but skips it
         # on Ctrl-C and an empty Return. Leave PS0 alone on older Bash.
-        __bb_dock_ps0='${__bb_submitted:=$__bb_erase}$((__bb_rise))A\r\e[J'$__bb_saved_ps0
+        __bb_dock_ps0='${__bb_submitted:=$(__bb_clear_frame)}${__bb_margin}'$__bb_saved_ps0
         PS0=$__bb_dock_ps0
     fi
 }
 
+# Resizing can reflow all six full-width rows and reset scroll margins.
+# Anchor at the accepted line instead of the old saved screen coordinates.
+# Only the rightmost 13 original cells in each face row belong to us.
+__bb_clear_frame() {
+    local cols=${COLUMNS:-$__bb_width} lines=${LINES:-$__bb_lines} span start i j
+    if (( cols == __bb_width && lines == __bb_lines || cols < 1 )); then
+        printf '%s' "$__bb_erase"
+        return
+    fi
+    span=$(( (__bb_width-1) / cols + 1 ))
+    case ${TERM-} in screen*|tmux*) span=1 ;; esac
+    printf '\e7\e[r\e8\e[%dA\r' "$((6*span + 1))"
+    if [[ -n $__bb_margin ]]; then
+        for ((i=0; i<5; i++)); do
+            for ((j=0; j<span; j++)); do
+                start=$((__bb_width-12-j*cols))
+                if (( start <= 1 )); then printf '\r\e[K'
+                elif (( start <= cols )); then printf '\e[%dG\e[K' "$start"; fi
+                printf '\e[B'
+            done
+        done
+    fi
+    printf '\r\e[J'
+}
+
 __bb_close() {
     if [[ -n ${__bb_dock_ps1-} && -z ${__bb_submitted-} ]]; then
-        local COLUMNS=${COLUMNS:-$__bb_width}
-        printf '%s%dA\r\e[J' "$__bb_erase" "$((__bb_rise))" >&2
+        __bb_clear_frame >&2
+    else
+        __bb_reset_margin
     fi
+}
+
+__bb_submit() {
+    __bb_close
+    printf '%s' "$__bb_margin" >&2
+    __bb_submitted=1
 }
 
 # Only render between commands. Never draw over a line being edited.
@@ -483,7 +535,10 @@ __bb_strip() {
 }
 
 __bb_prompt() {
-    local rc=$? cols=${COLUMNS:-80}
+    local rc=$? cols=${COLUMNS:-80} previous_width=0
+    if [[ -n ${__bb_margin-} && -n ${__bb_dock_ps1-} ]]; then
+        previous_width=$__bb_width
+    fi
     __bb_strip
     [[ $- == *i* && -t 1 && ${TERM:-dumb} != dumb && $__bb_mode != off ]] || return 0
     __bb_sync || return 0
@@ -498,21 +553,17 @@ __bb_prompt() {
         fi
     fi
     if (( can_dock )); then
-        __bb_dock "$cols"
+        __bb_dock "$cols" "$previous_width"
         # Bash 4.2/4.3 have no PS0. Arm only after drawing, as the last
         # action in the hook. The first command disarms it before running.
         if (( ! __bb_has_ps0 )); then
-            trap 'trap - DEBUG; __bb_close; __bb_submitted=1' DEBUG
+            trap 'trap - DEBUG; __bb_submit' DEBUG
         fi
     elif [[ $__bb_mode == side || $__bb_mode == mini ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
         # A fresh line protects command output without a trailing newline.
         printf '\r\n'
         if __bb_color_ok; then
-            if [[ $__bb_mode == side ]]; then
-                __bb_draw "$((cols-29))" side
-            else
-                __bb_draw "$((cols-13))" mini
-            fi
+            __bb_draw "$((cols-13))" "$__bb_mode"
         else
             printf '\e[%dG(=%s=)\r\n' "$((cols-9))" "$__bb_face"
         fi
@@ -582,14 +633,20 @@ __bb_enable() {
 }
 
 function bashbuddy {
-    local cmd=${1:-status}
+    local cmd=${1:-status} layout=${2:-${BASHBUDDY_DOCK:-auto}}
     case $cmd in
         off) __bb_unhook; return ;;
         inline|on) __bb_enable inline; return ;;
         side|sill) __bb_enable side; return ;;
-        mini|dock) __bb_enable "$cmd"; return ;;
+        mini) __bb_enable mini; return ;;
+        dock)
+            case $layout in
+                auto|right|top) __bb_layout=$layout ;;
+                *) printf '%s\n' 'Usage: bashbuddy dock [auto|right|top]' >&2; return 2 ;;
+            esac
+            __bb_enable dock; return ;;
         help|-h|--help)
-            printf '%s\n' 'bashbuddy dock | inline | side (sill) | mini | off' \
+            printf '%s\n' 'bashbuddy dock [auto|right|top] | inline | side (sill) | mini | off' \
                 'bashbuddy status | show | play' \
                 'bashbuddy pet | feed | five | sleep | wake'
             return ;;
@@ -604,7 +661,7 @@ function bashbuddy {
         *) __bb_record "$cmd" ;;
     esac || { printf 'Mochi cannot use the save file: %s\n' "$__bb_file" >&2; return 1; }
     __bb_pose
-    if [[ $cmd == play ]]; then __bb_visit; return; fi
+    if [[ $cmd == play ]]; then __bb_reset_margin; __bb_visit; return; fi
     if [[ $cmd == show && -t 1 ]] && __bb_color_ok && (( ${COLUMNS:-80} >= 20 )); then
         __bb_draw 1
     fi

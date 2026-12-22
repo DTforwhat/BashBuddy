@@ -38,20 +38,28 @@ check_window() {
     local -a art
     local line
     __bb_windowsill
-    [[ ${#art[@]} == 10 ]]
-    for line in "${art[@]}"; do [[ $line =~ ^[.owk]{28}$ ]]; done
-    # Regression checks for the two original missing cheek pixels.
-    [[ ${art[8]:6:1} == o && ${art[8]:18:1} == o ]]
-    # All expressions leave a row of fur above both resting paws.
-    [[ ${art[7]:8:2} == oo && ${art[7]:15:2} == oo ]]
-    [[ ${art[8]:15:2} == ww && ${art[9]:15:2} == ww ]]
-    case $__bb_pose_id in
-        ask|five) [[ ${art[8]:8:2} == oo && ${art[9]:8:2} == .. && ${art[6]:3:4} == woow ]] ;;
-        *) [[ ${art[8]:8:2} == ww && ${art[9]:8:2} == ww ]] ;;
-    esac
+    [[ ${#art[@]} == 12 ]]
+    for line in "${art[@]}"; do [[ $line =~ ^[.owkh]{13}$ ]]; done
+    # One clear pixel row between the floating icon and the intact forehead.
     if [[ $__bb_pose_id == sleep ]]; then
-        [[ ${art[6]:6:13} == ookkkwwwkkkoo && ${art[7]:11:3} == wkw ]]
+        [[ ${art[4]:6:1} == w && ${art[5]:5:3} == ... && ${art[6]} == ..ooooooooo.. ]]
+        [[ ${art[8]} == ookkkwwwkkkoo && ${art[9]:5:3} == wkw ]]
+    else
+        [[ ${art[4]:5:3} == ... && ${art[5]:3:8} == oooooooo ]]
+        if [[ $__bb_pose_id == love || $__bb_pose_id == five ]]; then
+            [[ ${art[1]:5:3} == h.h && ${art[2]:5:3} == hhh && ${art[3]:5:3} == .h. ]]
+        else
+            [[ ${art[1]:6:1} == w && ${art[2]:5:3} == www && ${art[3]:6:1} == w ]]
+        fi
     fi
+    # Both cheeks reach the edges. Keep fur between eyes and paws.
+    [[ ${art[10]:0:1} == o && ${art[10]:12:1} == o ]]
+    [[ ${art[9]:2:2} == oo && ${art[9]:9:2} == oo ]]
+    [[ ${art[10]:9:2} == ww && ${art[11]:9:2} == ww ]]
+    case $__bb_pose_id in
+        ask|five) [[ ${art[10]:2:2} == oo && ${art[11]:2:2} == .. && ${art[6]:0:4} == woow ]] ;;
+        *) [[ ${art[10]:2:2} == ww && ${art[11]:2:2} == ww ]] ;;
+    esac
 }
 for mode in idle blink love sleep eat five ask oops; do
     __bb_pose_id=$mode
@@ -59,7 +67,7 @@ for mode in idle blink love sleep eat five ask oops; do
         __bb_frame=$frame
         check_window
         __bb_draw 1 side > "$HOME/frame"
-        (( $(wc -l < "$HOME/frame") == 5 ))
+        (( $(wc -l < "$HOME/frame") == 6 ))
         [[ $(<"$HOME/frame") != *'5;79m'* && $(<"$HOME/frame") != *'5;79;'* ]]
         __bb_draw 1 mini > "$HOME/frame"
         [[ $(<"$HOME/frame") != *'5;79m'* && $(<"$HOME/frame") != *'5;79;'* ]]

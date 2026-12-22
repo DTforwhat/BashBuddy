@@ -21,7 +21,6 @@ In an interactive **Bash 4.2+** shell, run
 ```bash
 git clone https://github.com/DTforwhat/BashBuddy.git "$HOME/BashBuddy"
 source "$HOME/BashBuddy/mochi.sh"
-bashbuddy dock
 ```
 
 Already cloned the repository? Update and reload it in your current shell.
@@ -47,21 +46,29 @@ BASHBUDDY_MODE=dock
 
 | Command | What happens |
 | --- | --- |
-| `bashbuddy dock` | Keep one dock at the bottom. The top edge shows your user, directory and time. Type on the second line. |
-| `bashbuddy side` or `bashbuddy sill` | Show Mochi on the right in five rows above your usual prompt. |
+| `bashbuddy dock` | The default. Show the user, directory and time on the top edge. Type on the second line. |
+| `bashbuddy dock right` | Force a 14-column margin for Mochi at the far right. Requires terminal support for left/right margins. |
+| `bashbuddy dock top` | Keep full-width output above the five rows of cat art. |
+| `bashbuddy side` or `bashbuddy sill` | Show Mochi on the right in six rows above your usual prompt. |
 | `bashbuddy mini` | Draw a smaller, three-row kitten on the right. |
-| `bashbuddy inline` or `bashbuddy on` | Put a tiny face beside your usual prompt. This is the default. |
+| `bashbuddy inline` or `bashbuddy on` | Put a tiny face beside your usual prompt. |
 | `bashbuddy show` | Print a portrait and current stats once. |
 | `bashbuddy play` | Animate the resting kitten in dock and side modes, or the portrait in other modes. Press **Q** to return. |
 | `bashbuddy off` | Remove the prompt hook in this shell. Your save remains. |
 
 ### How the dock works
 
-The last six terminal rows hold four rows of pixel art, the upper edge with Mochi’s paws and the command line. Output ends just above the ears. The fixed space keeps long lines and wide characters clear of the cat. Long paths keep their last components, and the clock updates at each prompt.
+Mochi sits against the right edge. The heart and sparkle hover one pixel above her forehead. The dock extends to the last column and leaves the entire input line available for editing. Long paths keep their last components, and the clock updates at each prompt.
 
-**Press Enter** and Bash clears the whole dock, including the typed line, before running the command. The output and errors stay in scrollback. The next prompt draws a single fresh dock. Use **↑** to recall a command or **Ctrl+C** to cancel input. Readline handles editing and completion. BashBuddy uses Bash builtins and terminal escape sequences, with no output capture, key bindings or background process.
+**Output beside Mochi** is the default on recognized terminals with [left and right margins](https://ghostty.org/docs/vt/csi/decslrm). The cat takes 13 columns plus one blank column. In an 80-column window, output wraps at 66 columns and runs down to the top edge of the dock. BashBuddy restores full width for Readline.
 
-Mochi changes pose between commands. Terminals that support blinking text can blink her tail tip as you type. Set `BASHBUDDY_TAIL=off` to disable this. Full animation runs only in `bashbuddy play`, which takes keyboard input until you quit.
+BashBuddy uses terminal identifiers for Ghostty, iTerm2, XTerm and VTE 0.84+. With an unknown terminal, including a generic `xterm-256color` over SSH, it keeps five rows above the dock clear to protect output. If your terminal supports margins, use `bashbuddy dock right`. Set `BASHBUDDY_DOCK=right` or `BASHBUDDY_DOCK=top` before sourcing to choose a persistent layout. Use `bashbuddy dock auto` for automatic selection.
+
+**Long logs or full-screen programs?** Use `bashbuddy dock top` for full-width output. Some terminals drop lines from scrollback when scrolling a partial-width region. Programs that position the cursor themselves may also ignore the right margin.
+
+**Press Enter** and Bash clears the dock and the typed line before running the command. The next prompt draws a single fresh dock. Use **↑** to recall a command or **Ctrl+C** to cancel input. BashBuddy uses Bash builtins and terminal escape sequences, with no output capture, key bindings or background process.
+
+Mochi changes pose between commands. Set `BASHBUDDY_TAIL=off` to disable tail blinking in mini and inline modes. Full animation runs only in `bashbuddy play`, which takes keyboard input until you quit.
 
 For a different startup layout, set `BASHBUDDY_MODE` to `inline`, `side`, `mini` or `off` before sourcing. Each window can use a different layout.
 

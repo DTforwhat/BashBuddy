@@ -14,7 +14,7 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 DEFAULT = b'TEST> '
 DOCK = '╰─'.encode() + b'\x1b[0m '
-ERASE = b'\x1b[r\x1b8\x1b[B\x1b[1A'
+ERASE = b'\x1b[r\x1b8'
 
 def run(array):
     with tempfile.TemporaryDirectory() as home:
@@ -22,7 +22,8 @@ def run(array):
         if pid == 0:
             os.environ.update(HOME=home, TERM='xterm-256color', LC_ALL='C.UTF-8',
                               PS1='BOOT> ', USER='tester', HISTFILE='/dev/null')
-            for name in ['NO_COLOR', 'PROMPT_COMMAND', 'BASHBUDDY_MODE', 'BASHBUDDY_FILE']:
+            for name in ['NO_COLOR', 'PROMPT_COMMAND', 'BASHBUDDY_MODE', 'BASHBUDDY_FILE',
+                         'BASHBUDDY_DOCK', 'TERM_PROGRAM', 'VTE_VERSION', 'XTERM_VERSION']:
                 os.environ.pop(name, None)
             if os.getenv('TEST_BASH42'):
                 os.execvp('docker', ['docker', 'run', '--rm', '-it', '--network=none',
@@ -77,8 +78,28 @@ def run(array):
             command(hook)
             if array:
                 command('alias mochi="echo previous-mochi"')
-            out = command('source ./mochi.sh')
-            assert out.count('▟'.encode()) == 1, repr(out)
+            # Default to the right-side dock on a recognized terminal.
+            prompt = DOCK
+            out = command('TERM_PROGRAM=ghostty; source ./mochi.sh')
+            assert out.count(b'\x1b[66G') == 6, repr(out)
+            margin = b'\x1b7\x1b[?69h\x1b[1;64s\x1b8'
+            reset = b'\x1b7\x1b[?69l\x1b8'
+            out = command('printf "attached\\n"')
+            assert out.count(b'\x1b[66G\x1b[K') == 5
+            assert margin + b'attached\r\n' + reset in out, repr(out)
+            assert b'\r\n\x1b[27;28r' in out
+            # On 4.2 the one-shot trap may fire on PROMPT_COMMAND itself.
+            empty = command('')
+            assert empty.count(margin) == empty.count(reset), repr(empty[:300])
+            out = command('bashbuddy dock top')
+            assert reset in out
+            out = command('echo wide')
+            assert margin not in out and b'\n'*6 + b'\x1b[27;28r' in out.replace(b'\r', b''), repr(out[:300])
+            command('unset TERM_PROGRAM; bashbuddy dock right')
+            assert margin in command('echo manual')
+            prompt = DEFAULT
+            out = command('bashbuddy inline')
+            assert reset in out and out.count('▟'.encode()) == 1, repr(out)
             out = command('source ./mochi.sh')
             assert out.count('▟'.encode()) == 1, repr(out)
             command('false')
@@ -104,18 +125,18 @@ def run(array):
             assert out.count(b'\x1b[65G') == 3
             assert b'\x1b[5;38;5;' in out
             out = command('bashbuddy side')
-            assert out.count(b'\x1b[49G') == 5, repr(out)
+            assert out.count(b'\x1b[65G') == 6, repr(out)
             assert b'5;79' not in out
             out = command('printf "NO_NEWLINE"')
-            assert b'NO_NEWLINE\r' in out and out.count(b'\x1b[49G') == 5, repr(out)
+            assert b'NO_NEWLINE\r' in out and out.count(b'\x1b[65G') == 6, repr(out)
             assert b'\x1b[5;38;5;' not in command('bashbuddy sleep')
             command('bashbuddy wake')
             resize(38)
             out = command('true')
-            assert b'\x1b[49G' not in out and '▟'.encode() in out, repr(out)
+            assert b'\x1b[65G' not in out and '▟'.encode() in out, repr(out)
             resize(78)
             out = command('bashbuddy sill')
-            assert out.count(b'\x1b[49G') == 5, repr(out)
+            assert out.count(b'\x1b[65G') == 6, repr(out)
             out = command('BASHBUDDY_TAIL=off')
             assert b'\x1b[5;38;5;' not in out
             legacy = b'legacy=1' in command('printf "legacy=%d" "$((1-__bb_has_ps0))"')
@@ -124,13 +145,14 @@ def run(array):
             before = b'' if legacy else b'PRE:'
             prompt = DOCK
             out = command('cd "$HOME"; mkdir -p BashBuddy; cd BashBuddy; PS0="PRE:"; bashbuddy dock')
-            assert b'\x1b[27;28r\x1b[23;1H' in out, repr(out)
-            assert out.count(b'\x1b[53G') == 5
-            assert out.count('╭'.encode()) == out.count('╮'.encode()) == 1
-            header, lower = out.split('╮'.encode())
+            assert b'\x1b[27;28r\x1b[22;1H' in out, repr(out)
+            assert out.count(b'\x1b[66G') == 6
+            assert out.count('╭'.encode()) == 1
+            assert '╮'.encode() not in out and '╯'.encode() not in out
+            header, lower = out.split(b'\x1b[0;2;4;38;5;79m')
             assert b'tester' in header and b'BashBuddy' in header
             assert re.search(rb'\d\d:\d\d:\d\d', header)
-            assert '╯'.encode() in lower and DEFAULT not in lower
+            assert DEFAULT not in lower and b' ' * 78 in lower
             assert b'tester' not in lower and b'BashBuddy' not in lower
             out = command('printf "END_OF_OUTPUT"')
             assert ERASE+b'\r\x1b[J'+before+b'END_OF_OUTPUT' in out, repr(out)
@@ -165,7 +187,7 @@ def run(array):
             resize(78)
             assert b'\x1b[27;28r' in command('true')
             send('bashbuddy play\n')
-            assert until(b'[Q]uit').count(b'\x1b[7G') >= 5
+            assert until(b'[Q]uit').count(b'\x1b[15G') >= 6
             send('q')
             until()
             prompt = DEFAULT

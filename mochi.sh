@@ -180,9 +180,10 @@ __bb_pose() {
     if (( __bb_nap )); then __bb_face='-.-' __bb_pose_id=sleep __bb_text='Zzz...'; fi
 }
 
-__bb_draw() {
-    local x y key row height=12 width=18 offset=${1:-1} speed=3
-    local -a body tail paw art
+# Sprite builders write to the frame-local art array in __bb_draw.
+__bb_portrait() {
+    local y speed=3
+    local -a body tail paw
     local sky='..................' heart='..................'
     body=(
         '..o.......o..'
@@ -227,9 +228,83 @@ __bb_draw() {
         body[y]+="${tail[y]:-...}"
     done
     art=("$sky" "$heart" "${body[@]}")
-    # A three-row version keeps the side prompt small. The terminal may
-    # animate the cream tip itself using SGR 5, with no competing writer.
-    if [[ ${2-} == side ]]; then
+}
+
+# Overlay a run of cells at zero-based (row, column).
+__bb_ink() {
+    local row=$1 col=$2 pixels=$3
+    art[row]="${art[row]:0:col}$pixels${art[row]:col+${#pixels}}"
+}
+
+# A 13-pixel face, just like the portrait. The paws hang below the ledge.
+__bb_windowsill() {
+    local speed=3
+    art=(
+        '.t..w.....................t.'
+        '.t.www..o.......o..ww.....t.'
+        '.t..w...oo.....oo..ww.....t.'
+        '.t......ooooooooo..oo.....t.'
+        '.ttttttooooooooooottoottttt.'
+        '.t.....ookoooookoo..oo....t.'
+        '.t....oookowwwokoooooo..w.t.'
+        '.t....ooooowkwooooooo.....t.'
+        '.t.....ootttwtttoo........t.'
+        'tttttttowwowwwowwotttttttttt'
+        '.ttttttowwotttowwottttttttt.'
+        '........ww.....ww...........'
+    )
+    if (( __bb_frame%37 == 14 )); then __bb_ink 1 8 .; fi
+    case $__bb_pose_id in
+        blink)
+            __bb_ink 5 6 .ooooooooooo.
+            __bb_ink 6 6 ookkkwwwkkkoo ;;
+        sleep)
+            # Lower the chin one pixel without moving the sill or the paws.
+            speed=10
+            __bb_ink 0 3 ...
+            __bb_ink 1 3 .w..............
+            __bb_ink 2 3 .....o.......o..
+            __bb_ink 3 6 ..oo.....oo..
+            __bb_ink 4 6 ttooooooooott
+            __bb_ink 5 6 .ooooooooooo.
+            __bb_ink 6 6 ooooooooooooo
+            __bb_ink 7 6 ookkkwwwkkkoo
+            __bb_ink 8 6 .oooowkwoooo. ;;
+        love|five)
+            speed=2
+            __bb_ink 0 3 o.o
+            __bb_ink 1 3 ooo
+            __bb_ink 2 3 .o.
+            __bb_ink 6 6 ookokwwwkokoo ;;
+        eat|oops)
+            __bb_ink 7 11 www
+            if [[ $__bb_pose_id == eat ]] && (( __bb_frame%2 )); then __bb_ink 8 11 wkw; fi ;;
+    esac
+    if [[ $__bb_pose_id == ask || $__bb_pose_id == five ]]; then
+        # Lift one paw, revealing the part of the sill it covered.
+        __bb_ink 5 3 .ww.
+        __bb_ink 6 3 woow
+        __bb_ink 7 3 .wwo
+        __bb_ink 8 4 ..oo
+        __bb_ink 9 7 tttt
+        __bb_ink 10 7 tttt
+        __bb_ink 11 8 ..
+    fi
+    if (( (__bb_frame/speed)%2 )); then
+        __bb_ink 1 19 ..w
+        __bb_ink 2 19 .ww
+        __bb_ink 3 19 .oo
+        __bb_ink 4 19 tto
+    fi
+}
+
+__bb_draw() {
+    local x y key row height=12 width=18 offset=${1:-1} mode=${2:-portrait}
+    local -a art
+    if [[ $mode == side ]]; then
+        width=28
+        __bb_windowsill
+    elif [[ $mode == mini ]]; then
         width=12 height=6
         art=('.o.....o..w.' '.ooooooo..o.' 'ookoookoo.o.' 'ooowkwooooo.' '.ootwtoo....' '.ww...ww....')
         case $__bb_pose_id in
@@ -238,13 +313,18 @@ __bb_draw() {
             love|eat) art[2]='okokokoko.o.' ;;
             oops) art[3]='ooowwwooooo.' ;;
         esac
+    else
+        __bb_portrait
     fi
     [[ -n ${__bb_cells[oo]-} ]] || __bb_palette
     for ((y=0; y<height; y+=2)); do
         row=
         for ((x=0; x<width; x++)); do
             key=${art[y]:x:1}${art[y+1]:x:1}
-            if [[ ${2-} == side && ${BASHBUDDY_TAIL:-on} == on && $key == wo ]] && (( y==0 && x==10 )); then
+            if [[ $mode == side && ${BASHBUDDY_TAIL:-on} == on && $key == .w &&
+                  $__bb_pose_id != sleep ]] && (( y==0 && (x==19 || x==21) )); then
+                row+=$'\e[5;38;5;230;49m▄\e[25m'
+            elif [[ $mode == mini && ${BASHBUDDY_TAIL:-on} == on && $key == wo ]] && (( y==0 && x==10 )); then
                 row+=$'\e[5;38;5;230;48;5;209m▀\e[25m'
             else
                 row+=${__bb_cells[$key]}
@@ -281,7 +361,7 @@ __bb_visit() (
         if (( __bb_last != __bb_now )); then __bb_sync || exit 1; fi
         __bb_pose
         if (( first )); then first=0; else printf '\r\e[9A'; fi
-        __bb_draw 11
+        if [[ $__bb_mode == side ]]; then __bb_draw 7 side; else __bb_draw 11; fi
         printf '\e[K  Bond %3d     Food %3d     Energy %3d\r\n' "$__bb_bond" "$__bb_food" "$__bb_energy"
         printf '\e[K  %s\r\n\e[K  [P]et [F]eed [H]i-five [S]leep [Q]uit\r\n' "$__bb_text"
         __bb_frame=$((__bb_frame+1))
@@ -317,11 +397,15 @@ __bb_prompt() {
     __bb_sync || return 0
     __bb_frame=$((__bb_frame+1))
     __bb_pose "$rc"
-    if [[ $__bb_mode == side ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
+    if [[ $__bb_mode == side || $__bb_mode == mini ]] && (( cols >= 42 && ${LINES:-24} >= 16 )); then
         # A fresh line protects command output without a trailing newline.
         printf '\r\n'
         if __bb_color_ok; then
-            __bb_draw "$((cols-13))" side
+            if [[ $__bb_mode == side ]]; then
+                __bb_draw "$((cols-29))" side
+            else
+                __bb_draw "$((cols-13))" mini
+            fi
         else
             printf '\e[%dG(=%s=)\r\n' "$((cols-9))" "$__bb_face"
         fi
@@ -379,9 +463,10 @@ function bashbuddy {
     case $cmd in
         off) __bb_unhook; return ;;
         inline|on) __bb_enable inline; return ;;
-        side) __bb_enable side; return ;;
+        side|sill) __bb_enable side; return ;;
+        mini) __bb_enable mini; return ;;
         help|-h|--help)
-            printf '%s\n' 'bashbuddy inline | side | off' \
+            printf '%s\n' 'bashbuddy inline | side (sill) | mini | off' \
                 'bashbuddy status | show | play' \
                 'bashbuddy pet | feed | five | sleep | wake'
             return ;;
@@ -417,7 +502,8 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
 elif [[ $- == *i* && -t 1 && ${TERM:-dumb} != dumb ]]; then
     case ${BASHBUDDY_MODE:-$__bb_mode} in
         off) __bb_unhook ;;
-        side) __bb_enable side ;;
+        side|sill) __bb_enable side ;;
+        mini) __bb_enable mini ;;
         *) __bb_enable inline ;;
     esac
 fi

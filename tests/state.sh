@@ -34,10 +34,29 @@ mochi status
 ( PATH=/missing; mochi pet; mochi status; __bb_draw 1 >/dev/null )
 mochi status
 [[ $__bb_bond == 23 ]]
+check_window() {
+    local -a art
+    local line
+    __bb_windowsill
+    [[ ${#art[@]} == 12 ]]
+    for line in "${art[@]}"; do [[ $line =~ ^[.owkt]{28}$ ]]; done
+    # Both paws extend past the ledge, except when one paw is raised.
+    [[ ${art[9]:0:7} == ttttttt && ${art[11]:15:2} == ww ]]
+    case $__bb_pose_id in
+        ask|five) [[ ${art[11]:8:2} == .. && ${art[6]:3:4} == woow ]] ;;
+        sleep) [[ ${art[7]:6:13} == ookkkwwwkkkoo && ${art[8]:11:3} == wkw ]] ;;
+        *) [[ ${art[11]:8:2} == ww ]] ;;
+    esac
+}
 for mode in idle blink love sleep eat five ask oops; do
     __bb_pose_id=$mode
-    for frame in 1 4 14; do
+    for frame in 1 4 10 14; do
         __bb_frame=$frame
+        check_window
+        __bb_draw 1 side > "$HOME/frame"
+        [[ $(wc -l < "$HOME/frame") == 6 ]]
+        __bb_draw 1 mini > "$HOME/frame"
+        [[ $(wc -l < "$HOME/frame") == 3 ]]
         __bb_draw 1 > "$HOME/frame"
         [[ $(wc -l < "$HOME/frame") == 6 ]]
     done

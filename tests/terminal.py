@@ -90,18 +90,31 @@ def run(array):
             resize(24)
             assert '▟'.encode() not in command('true')
             resize(78)
-            out = command('bashbuddy side')
+            out = command('bashbuddy mini')
             assert b'\x1b[65G' in out, repr(out)
             assert out.count(b'\x1b[65G') == 3
             assert b'\x1b[5;38;5;' in out
+            out = command('bashbuddy side')
+            assert out.count(b'\x1b[49G') == 6, repr(out)
+            assert b'\x1b[5;38;5;230;49m' in out
+            out = command('printf "NO_NEWLINE"')
+            assert b'NO_NEWLINE\r' in out and out.count(b'\x1b[49G') == 6, repr(out)
+            assert b'\x1b[5;38;5;' not in command('bashbuddy sleep')
+            command('bashbuddy wake')
+            resize(38)
+            out = command('true')
+            assert b'\x1b[49G' not in out and '▟'.encode() in out, repr(out)
+            resize(78)
+            out = command('bashbuddy sill')
+            assert out.count(b'\x1b[49G') == 6, repr(out)
             out = command('BASHBUDDY_TAIL=off')
             assert b'\x1b[5;38;5;' not in out
             send('bashbuddy play\n')
-            until(b'[Q]uit')
+            assert until(b'[Q]uit').count(b'\x1b[7G') >= 6
             send('q')
             until()
             out = command('bashbuddy off')
-            assert '▟'.encode() not in out and b'\x1b[65G' not in out, repr(out)
+            assert '▟'.encode() not in out and b'\x1b[65G' not in out and b'\x1b[49G' not in out, repr(out)
             out = command('declare -p PROMPT_COMMAND')
             assert b'true' in out and b'__bb_prompt' not in out, repr(out)
         finally:

@@ -6,10 +6,11 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 2) ))
     return 1 2>/dev/null || exit 1
 fi
 
-# Use only builtins, even on a read-only or minimal SSH host. The journal is
+# Use only builtins, even on a read-only or minimal SSH host. The save is
 # private to the user and never contains shell commands or terminal output.
 __bb_file=${BASHBUDDY_FILE:-${HOME:-}/.bashbuddy-mochi-v1}
 __bb_seen=0
+__bb_snapshot=
 __bb_last=0
 __bb_frame=0
 __bb_mode=${__bb_mode:-dock}
@@ -18,20 +19,34 @@ __bb_prefix=${__bb_prefix-}
 __bb_has_ps0=$((BASH_VERSINFO[0] > 4 || BASH_VERSINFO[1] >= 4))
 
 __bb_clock() {
-    printf -v __bb_now '%(%s)T' -1
+    # Read both clocks together on Bash 4.2. On 5.x the built-in seconds
+    # counter also lets rapid prompts reuse the same formatted timestamp.
+    if (( BASH_VERSINFO[0] >= 5 )) && [[ -n ${EPOCHSECONDS-} &&
+          $EPOCHSECONDS == "${__bb_now-}" && ${TZ-} == "${__bb_tz-}" ]]; then
+        return 0
+    fi
+    local stamp
+    printf -v stamp '%(%s %H:%M:%S)T' -1
+    __bb_now=${stamp%% *} __bb_time=${stamp#* } __bb_tz=${TZ-}
 }
 
 # Accept the six integers from the original Mochi save. Never source save data.
 __bb_seed() {
-    local at f e b p n extra num
-    IFS=' ' read -r at f e b p n extra <<< "$1"
+    local at f e b p n mood extra num
+    IFS=' ' read -r at f e b p n mood extra <<< "$1"
     [[ -z $extra ]] || return 1
     for num in "$at" "$f" "$e" "$b" "$p" "$n"; do
         [[ $num =~ ^(0|[1-9][0-9]{0,9})$ ]] || return 1
     done
     (( f <= 100 && e <= 100 && b <= 100 && n <= 1 )) || return 1
+    case ${mood:-idle} in
+        idle|pat|purr|full|feed|five|bonus|tired|hungry|sleep|wake) ;;
+        *) return 1 ;;
+    esac
     __bb_at=$at __bb_f=$f __bb_e=$e __bb_bond=$b __bb_pat=$p __bb_nap=$n
-    __bb_event=idle
+    __bb_event=${mood:-idle}
+    __bb_legacy=0
+    if [[ -z $mood ]]; then __bb_legacy=1; fi
 }
 
 # Derive current values without applying offline time twice.
@@ -86,9 +101,53 @@ __bb_apply() {
     return 0
 }
 
+# A local writer appends one ticket. Only the first live writer can enter.
+# Releasing clears the queue, so waiters that lose their ticket retry.
+# Each writer has its own subshell PID. Ignore tickets left by a killed one.
+__bb_lock() {
+    local ticket="BB1 $BASHPID" line first start=$SECONDS
+    local -a queue
+    if [[ -e $lock || -L $lock ]]; then
+        [[ -f $lock && ! -L $lock && -O $lock && -w $lock && -r $lock ]] || return 1
+        IFS= read -r first < "$lock" || [[ -z $first ]] || return 1
+        [[ -z $first || $first =~ ^BB1\ [1-9][0-9]{0,9}$ ]] || return 1
+    fi
+    while (( SECONDS-start < 5 )); do
+        printf '%s\n' "$ticket" >> "$lock" || return 1
+        while (( SECONDS-start < 5 )); do
+            mapfile -t queue < "$lock" || return 1
+            for line in ${queue[@]+"${queue[@]}"}; do
+                if [[ $line == "$ticket" ]]; then
+                    # A previous writer may have released and exited since
+                    # mapfile. Verify the queue still belongs to this round.
+                    IFS= read -r first < "$lock" && [[ $first == "${queue[0]}" ]] && return 0
+                    break
+                fi
+                [[ $line == 'STATE '* ]] && continue
+                [[ $line =~ ^BB1\ ([1-9][0-9]{0,9})$ ]] || return 1
+                if kill -0 "${BASH_REMATCH[1]}" 2>/dev/null; then continue 2; fi
+            done
+            break
+        done
+    done
+    return 1
+}
+
+# Between truncate and write, or if the writer was killed in that interval,
+# the lock holds a complete replacement. Retry the file if already released.
+__bb_recover() {
+    local lock=$__bb_file.lock line pending=
+    [[ -f $lock && ! -L $lock && -O $lock && -r $lock ]] || return 1
+    while IFS= read -r line; do
+        if [[ $line == 'STATE '* ]]; then pending=${line#STATE }; fi
+    done < "$lock"
+    if [[ -n $pending ]]; then snapshot=$pending
+    else IFS= read -r snapshot < "$__bb_file" || return 1; fi
+    [[ -n $snapshot ]]
+}
+
 __bb_sync() {
-    local line stamp key extra
-    local -a lines=()
+    local line snapshot
     __bb_clock
     if [[ ! -e $__bb_file && ! -L $__bb_file ]]; then
         if (( __bb_seen || ! __bb_last )); then
@@ -100,53 +159,70 @@ __bb_sync() {
         fi
     else
         [[ -f $__bb_file && ! -L $__bb_file && -O $__bb_file && -r $__bb_file ]] || return 1
-        mapfile -t -s "$__bb_seen" lines < "$__bb_file" || return 1
-        for line in ${lines[@]+"${lines[@]}"}; do
-            if (( __bb_seen == 0 )); then
-                __bb_seed "$line" || return 1
-            else
-                IFS=' ' read -r stamp key extra <<< "$line"
-                [[ -z $extra && $stamp =~ ^(0|[1-9][0-9]{0,9})$ &&
-                   $key =~ ^(pat|feed|five|sleep|wake)$ ]] || return 1
-                __bb_apply "$stamp" "$key"
-            fi
-            __bb_seen=$((__bb_seen+1))
-        done
-        (( __bb_seen > 0 )) || return 1
+        IFS= read -r snapshot < "$__bb_file" || [[ -n $snapshot ]] || __bb_recover || return 1
+        if [[ $snapshot != "$__bb_snapshot" ]] || (( ! __bb_seen )); then
+            __bb_seed "$snapshot" || return 1
+            __bb_snapshot=$snapshot __bb_seen=1
+        fi
+        # Older versions appended actions. Replay them once, then replace
+        # the journal with a single snapshot on the next explicit action.
+        if (( __bb_legacy )); then
+            local -a lines=()
+            local action='^ *(0|[1-9][0-9]{0,9}) +(pat|feed|five|sleep|wake) *$'
+            mapfile -t -s "$__bb_seen" lines < "$__bb_file" || return 1
+            for line in ${lines[@]+"${lines[@]}"}; do
+                [[ $line =~ $action ]] || return 1
+                __bb_apply "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+                __bb_seen=$((__bb_seen+1))
+            done
+        fi
     fi
     __bb_preview "$__bb_now"
     __bb_last=$__bb_now
 }
 
-# Each care action is one small append. Concurrent local shells replay the same
-# sequence, including cooldowns. No background writer and no save on shell exit.
-__bb_record() {
-    __bb_sync || return 1
-    if [[ ! -e $__bb_file ]]; then
-        (umask 077; set -C; printf '%s\n' "$__bb_at $__bb_f $__bb_e $__bb_bond $__bb_pat $__bb_nap" > "$__bb_file") 2>/dev/null ||
-            [[ -f $__bb_file ]] || return 1
-        __bb_sync || return 1
+# Only an explicit care action takes a lock. Keep umask and the writer PID
+# local to this short-lived subshell. Never leave a background process.
+__bb_store() (
+    local lock=$__bb_file.lock state
+    umask 077
+    __bb_lock || return 1
+    if ! __bb_sync; then
+        : >| "$lock"
+        return 1
     fi
-    [[ -f $__bb_file && ! -L $__bb_file && -O $__bb_file ]] || return 1
-    printf '%s %s\n' "$__bb_now" "$1" >> "$__bb_file" || return 1
-    __bb_sync
+    __bb_apply "$__bb_now" "$1"
+    state="$__bb_at $__bb_f $__bb_e $__bb_bond $__bb_pat $__bb_nap $__bb_event"
+    printf 'STATE %s\n' "$state" >> "$lock" || return 1
+    if [[ -e $__bb_file || -L $__bb_file ]]; then
+        [[ -f $__bb_file && ! -L $__bb_file && -O $__bb_file ]] || return 1
+        printf '%s\n' "$state" >| "$__bb_file" || return 1
+    else
+        set -C
+        printf '%s\n' "$state" > "$__bb_file" || return 1
+    fi
+    : >| "$lock"
+)
+
+__bb_record() {
+    __bb_store "$1" && __bb_sync
 }
 
 # Tangerine, cream, ink, mint and rose. A cell contains two
 # pixels; empty halves use the terminal's own background, even in light themes.
-declare -A __bb_cells=()
+declare -A __bb_style=() __bb_glyph=() __bb_rows=()
 __bb_palette() {
-    local a b cell
+    local a b style glyph
     local -A c=([o]=209 [w]=230 [k]=233 [t]=79 [h]=204)
     for a in . o w k t h; do
         for b in . o w k t h; do
             case "$a$b" in
-                ..) cell=$'\e[0m ' ;;
-                .?) printf -v cell '\e[0;38;5;%dm▄' "${c[$b]}" ;;
-                ?.) printf -v cell '\e[0;38;5;%dm▀' "${c[$a]}" ;;
-                *)  printf -v cell '\e[38;5;%d;48;5;%dm▀' "${c[$a]}" "${c[$b]}" ;;
+                ..) style=$'\e[0m' glyph=' ' ;;
+                .?) printf -v style '\e[0;38;5;%dm' "${c[$b]}"; glyph=▄ ;;
+                ?.) printf -v style '\e[0;38;5;%dm' "${c[$a]}"; glyph=▀ ;;
+                *)  printf -v style '\e[38;5;%d;48;5;%dm' "${c[$a]}" "${c[$b]}"; glyph=▀ ;;
             esac
-            __bb_cells[$a$b]=$cell
+            __bb_style[$a$b]=$style __bb_glyph[$a$b]=$glyph
         done
     done
 }
@@ -287,8 +363,32 @@ __bb_windowsill() {
     fi
 }
 
+# Cache pairs of pixel rows, independent of terminal width, clock and path.
+# Consecutive cells can share their colors, including opposite half blocks.
+__bb_render_row() {
+    local x key style last= row=
+    [[ -n ${__bb_style[oo]-} ]] || __bb_palette
+    for ((x=0; x<width; x++)); do
+        key=${art[y]:x:1}${art[y+1]:x:1}
+        if [[ $variant == rule && $key == .. ]]; then
+            row+=$'\e[0;38;5;79m─'
+            last=
+        elif [[ $variant == blink && $key == wo ]] && (( x == 10 )); then
+            row+=$'\e[5;38;5;230;48;5;209m▀\e[25m'
+            last=
+        else
+            style=${__bb_style[$key]}
+            [[ $style == "$last" ]] || row+=$style
+            row+=${__bb_glyph[$key]}
+            last=$style
+        fi
+    done
+    __bb_rows[$pair]=$row
+}
+
 __bb_draw() {
-    local x y key row height=12 width=18 offset=${1:-1} mode=${2:-portrait}
+    local y pair variant height=12 width=18 offset=${1:-1} mode=${2:-portrait}
+    local cursor pixels=
     local -a art
     if [[ $mode == side || $mode == dock ]]; then
         width=13
@@ -305,24 +405,21 @@ __bb_draw() {
     else
         __bb_portrait
     fi
-    [[ -n ${__bb_cells[oo]-} ]] || __bb_palette
+    # Use one printf for the sprite and the live dock header.
+    printf -v cursor '\e[%dG' "$offset"
     for ((y=0; y<height; y+=2)); do
-        row=
-        for ((x=0; x<width; x++)); do
-            key=${art[y]:x:1}${art[y+1]:x:1}
-            if [[ $mode == dock && $key == .. ]] && (( y == height-2 )); then
-                row+=$'\e[0;38;5;79m─'
-            elif [[ $mode == mini && ${BASHBUDDY_TAIL:-on} == on && $key == wo ]] && (( y==0 && x==10 )); then
-                row+=$'\e[5;38;5;230;48;5;209m▀\e[25m'
-            else
-                row+=${__bb_cells[$key]}
-            fi
-        done
+        variant=
         if [[ $mode == dock ]] && (( y == height-2 )); then
+            variant=rule
             __bb_header "$offset"
+        elif [[ $mode == mini && ${BASHBUDDY_TAIL:-on} == on ]] && (( y == 0 )); then
+            variant=blink
         fi
-        printf '\e[%dG%s\e[0m\r\n' "$offset" "$row"
+        pair=$variant:${art[y]}:${art[y+1]}
+        [[ -n ${__bb_rows[$pair]-} ]] || __bb_render_row
+        pixels+="$cursor${__bb_rows[$pair]}"$'\e[0m\r\n'
     done
+    printf '%s' "$pixels"
 }
 
 __bb_color_ok() {
@@ -397,26 +494,38 @@ __bb_fit() {
     fit_width=$((used + (i < ${#value})))
 }
 
-__bb_header() {
-    local room=$(($1-1)) name=${USER:-${LOGNAME:-$UID}} path=${PWD:-/} clock
-    local rule fitted fit_width limit sep=' '
+__bb_build_header() {
+    local path=${PWD:-/} rule fitted fit_width limit sep=' '
     if [[ -n ${HOME:-} && ( $path == "$HOME" || $path == "$HOME/"* ) ]]; then
         path="~${path#"$HOME"}"
     fi
-    if (( room >= 28 )); then printf -v clock '%(%H:%M:%S)T' -1
-    else printf -v clock '%(%H:%M)T' -1; fi
     printf -v rule '%*s' "$((room-1))" ''
     # Prepaint the rule so even combining marks cannot misalign the cat.
-    printf '\r\e[0;38;5;79m╭%s\e[3G' "${rule// /─}"
-    limit=$((room-${#clock}-7))
+    printf -v __bb_header_text '\r\e[0;38;5;79m╭%s\e[3G' "${rule// /─}"
+    limit=$((room-clock_width-7))
     if (( limit >= 24 )); then
         sep=$' \e[0;38;5;79m─ '
         limit=$((limit-4))
     fi
     __bb_fit "$name" "$((limit*2/3))" left
-    printf '\e[1;38;5;216m %s%s' "$fitted" "$sep"
+    __bb_header_text+=$'\e[1;38;5;216m '"$fitted$sep"
     __bb_fit "$path" "$((limit-fit_width))" right
-    printf '\e[0;38;5;230m%s%s\e[38;5;153m%s ' "$fitted" "$sep" "$clock"
+    __bb_header_text+=$'\e[0;38;5;230m'"$fitted$sep"$'\e[38;5;153m'
+    __bb_header_room=$room __bb_header_name=$name __bb_header_path=${PWD:-/}
+    __bb_header_home=${HOME-} __bb_header_locale=${LC_ALL:-${LC_CTYPE:-${LANG-}}}
+}
+
+# Keep just the current header. Path text stays printf data, never a format.
+__bb_header() {
+    local room=$(($1-1)) name=${USER:-${LOGNAME:-$UID}} clock_width=8
+    (( room >= 28 )) || clock_width=5
+    if [[ $room != "${__bb_header_room-}" || $name != "${__bb_header_name-}" ||
+          ${PWD:-/} != "${__bb_header_path-}" || ${HOME-} != "${__bb_header_home-}" ||
+          ${LC_ALL:-${LC_CTYPE:-${LANG-}}} != "${__bb_header_locale-}" ]]; then
+        __bb_build_header
+    fi
+    [[ -n ${__bb_time-} ]] || printf -v __bb_time '%(%H:%M:%S)T' -1
+    pixels+="$__bb_header_text${__bb_time:0:clock_width} "
 }
 
 # Use terminal identities instead of probing stdin for device replies. A
@@ -446,7 +555,7 @@ __bb_reset_margin() {
 }
 
 __bb_dock() {
-    local cols=$1 lines=${LINES:-24} offset=$(($1-12)) previous_width=${2:-0} i
+    local cols=$1 lines=${LINES:-24} offset=$(($1-12)) previous_width=${2:-0} i rise=
     __bb_margin= __bb_wipe=$'\r\e[J'
     if __bb_right_ok; then
         # Erase only the rightmost 13 cells of each face row. Never
@@ -460,23 +569,24 @@ __bb_dock() {
     fi
     # Protect existing full-width output on entry and after a resize.
     # With an established right margin only the input needs a fresh row.
-    printf '%*s\r\n' "$cols" ''
     if [[ -z $__bb_margin || $previous_width != "$cols" ]]; then
-        printf '\n\n\n\n\n'
+        rise=$'\n\n\n\n\n'
     fi
     # Restrict scrolling to the two bottom rows only while editing.
-    printf '\e[%d;%dr\e[%d;1H\e7' "$((lines-1))" "$lines" "$((lines-6))"
+    printf '%*s\r\n%s\e[%d;%dr\e[%d;1H\e7' "$cols" '' "$rise" "$((lines-1))" "$lines" "$((lines-6))"
     __bb_draw "$offset" dock
     printf '\e[0;2;4;38;5;79m%*s\e[0m\r' "$cols" ''
     __bb_saved_ps1=${PS1-} __bb_saved_ps0=${PS0-} __bb_had_ps0=${PS0+x}
     __bb_dock_ps1='\[\e[38;5;79m\]╰─\[\e[0m\] '
     __bb_submitted= __bb_width=$cols __bb_lines=$lines
-    __bb_erase=$'\e[r\e8'$__bb_wipe
+    __bb_erase=( $'\e[r\e8'"$__bb_wipe" )
     PS1=$__bb_dock_ps1
     if (( __bb_has_ps0 )); then
         # Bash expands PS0 once before a submitted command, but skips it
         # on Ctrl-C and an empty Return. Leave PS0 alone on older Bash.
-        __bb_dock_ps0='${__bb_submitted:=$(__bb_clear_frame)}${__bb_margin}'$__bb_saved_ps0
+        # Index 0 reuses the saved erase sequence. Only a resize selects
+        # the missing index 1 and needs a command substitution.
+        __bb_dock_ps0='${__bb_submitted:=${__bb_erase[${COLUMNS:-0}!=__bb_width || ${LINES:-0}!=__bb_lines]:-$(__bb_clear_frame)}}${__bb_margin}'$__bb_saved_ps0
         PS0=$__bb_dock_ps0
     fi
 }
@@ -487,7 +597,7 @@ __bb_dock() {
 __bb_clear_frame() {
     local cols=${COLUMNS:-$__bb_width} lines=${LINES:-$__bb_lines} span start i j
     if (( cols == __bb_width && lines == __bb_lines || cols < 1 )); then
-        printf '%s' "$__bb_erase"
+        printf '%s' "${__bb_erase[0]}"
         return
     fi
     span=$(( (__bb_width-1) / cols + 1 ))
@@ -548,7 +658,10 @@ __bb_prompt() {
     if [[ $__bb_mode == dock ]] && (( cols >= 42 && ${LINES:-24} >= 8 )) && __bb_color_ok; then
         if (( __bb_has_ps0 )); then
             shopt -q promptvars && can_dock=1
-        elif [[ -z $(trap -p DEBUG) ]]; then
+        # Bash 4.2/4.3 report write failures from trap -p. With stdout
+        # closed, only an unset handler prints nothing and succeeds.
+        # Check on every prompt without forking or touching a user's trap.
+        elif trap -p DEBUG 2>/dev/null >&-; then
             can_dock=1
         fi
     fi

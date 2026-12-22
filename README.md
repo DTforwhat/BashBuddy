@@ -91,12 +91,14 @@ Food drops by one point every ten minutes. Energy returns by one point every two
 
 ## Shared saves
 
-Shells using the same home directory share `~/.bashbuddy-mochi-v1`. A new journal is created on the first care action. Each action adds a short timestamped record. Other windows catch up at the next prompt or about once per second in play mode. Use a local filesystem for concurrent sessions.
+Shells using the same home directory share `~/.bashbuddy-mochi-v1`. The first care action creates a one-line snapshot of Mochi's food, energy, bond, sleep state, timers and current reaction. Each action replaces that line. Other windows catch up at the next prompt or about once per second in play mode.
 
-If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fields when starting a fresh journal. The old file stays untouched. After the first action, the new journal is independent.
+Writers coordinate through a sibling `.lock` file on the same local filesystem. It holds a pending snapshot during a write so another shell can recover an interrupted save. It is empty after a successful write. Ordinary prompts only read the save.
+
+When upgrading, reload BashBuddy in all open shells before interacting. BashBuddy can read the old action journal and replaces it with one snapshot on your next care action. Older versions cannot read the new format. The original six-field `~/.mochi-kitten/save` is still imported when starting fresh and stays untouched.
 
 - To keep a separate kitten, set `BASHBUDDY_FILE="$HOME/.mochi-work"` before sourcing. Pick a new path in a private, writable directory.
-- Saves contain pet state and actions. BashBuddy does not record your shell commands, read your history or use the network.
+- BashBuddy keeps no interaction history, never reads shell history and uses no network connection.
 - To uninstall, run `bashbuddy off` and remove the BashBuddy lines from `~/.bashrc`. Existing saves stay in place.
 
 ## Troubleshooting
@@ -107,7 +109,7 @@ If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fie
 - **Dock shows a tiny face?** Bash 4.2 and 4.3 use a one-shot `DEBUG` trap to clear the frame. If you already have a `DEBUG` trap, BashBuddy leaves it in place and switches to inline. Bash 4.4+ uses `PS0` and requires `promptvars` (on by default).
 - **Window resized?** The dock redraws at the next prompt. Press Enter once after resizing. A drastic reduction in window size can push parts of the old frame beyond the visible screen before Bash can erase them.
 - **Misaligned pixels?** Use a UTF-8 locale, a 256-color terminal and a monospace font with single-cell block characters. Set `NO_COLOR=1` for plain-text prompts. Dock then falls back to inline.
-- **Save error?** Check that the journal is a readable regular file owned by your user. BashBuddy refuses symbolic links and does not run save data as code.
+- **Save error?** Check ownership of the save and its `.lock` file, and make sure their directory is writable for care actions. BashBuddy refuses symbolic links and never executes save data.
 
 ## Development
 
@@ -115,6 +117,9 @@ If you have an older `~/.mochi-kitten/save`, BashBuddy reads its six numeric fie
 bash -n mochi.sh
 bash tests/state.sh
 python3 tests/terminal.py
+python3 tests/benchmark.py
 ```
 
 Python is used only by the test harness. The pseudo-terminal checks cover line wrapping, editing, history recall, Ctrl+C, window resizing, prompt hooks and returning from play mode. See [GitHub Actions](https://github.com/DTforwhat/BashBuddy/actions) for the Bash version checks.
+
+The optional benchmark uses the first Bash on `PATH` and an isolated save. It times a `:` command through receipt of the next prompt, including terminal I/O. Compare the plain Bash baseline to both dock layouts. Startup, terminal painting and network latency are outside this measurement.

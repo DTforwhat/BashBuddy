@@ -79,6 +79,26 @@ for mode in idle blink love sleep eat five ask oops; do
     done
 done
 
+# Repeated draws reuse rows. The mini blink and moving ear remain independent.
+(
+    __bb_pose_id=idle __bb_frame=1 BASHBUDDY_TAIL=on
+    __bb_draw 1 mini >"$HOME/frame"
+    [[ $(<"$HOME/frame") == *$'\e[5;38;5;'* ]]
+    BASHBUDDY_TAIL=off
+    __bb_draw 1 mini >"$HOME/frame"
+    [[ $(<"$HOME/frame") != *$'\e[5;38;5;'* ]]
+    __bb_draw 1 side >"$HOME/frame"
+    original=$(<"$HOME/frame")
+    [[ $original != *$'\e[38;5;209;48;5;209m▀\e[38;5;209;48;5;209m▀'* ]]
+    __bb_frame=14
+    __bb_draw 1 side >"$HOME/frame"
+    [[ $(<"$HOME/frame") != "$original" ]]
+    __bb_frame=1
+    __bb_render_row() { exit 1; }
+    __bb_draw 1 side >"$HOME/frame"
+    [[ $(<"$HOME/frame") == "$original" ]]
+)
+
 # Both prompt strings are temporary. Path contents only go through printf.
 (
     __bb_pose_id=idle
@@ -96,11 +116,60 @@ done
         __bb_strip
         [[ $PS1 == "$saved" && $PS0 == 'before\u' ]]
     done
+    USER='next%s' PWD="$HOME/100%/new"
+    __bb_draw 66 dock >"$HOME/frame"
+    [[ $(<"$HOME/frame") == *'next%s'*'~/100%/new'* ]]
+    HOME="$HOME/100%" __bb_draw 66 dock >"$HOME/frame"
+    [[ $(<"$HOME/frame") == *'~/new'* ]]
     unset PS0
     PATH=/missing
     __bb_dock 42 >/dev/null
     __bb_strip 2>"$HOME/cancelled"
     [[ -z ${PS0+x} && -s $HOME/cancelled ]]
+)
+
+# Loading a legacy journal is read-only. The next action migrates it once.
+(
+    __bb_file=$HOME/long __bb_seen=0
+    printf '%s\n' "$now 60 80 0 0 0" > "$__bb_file"
+    for i in {1..128}; do printf '%s pat\n' "$now"; done >> "$__bb_file"
+    __bb_sync
+    [[ $__bb_seen == 129 && $__bb_event == purr && ! -e $__bb_file.lock ]]
+    __bb_record sleep
+    (( $(wc -l < "$__bb_file") == 1 ))
+    [[ $(<"$__bb_file") == "$now 60 80 3 $now 1 sleep" && ! -s $__bb_file.lock ]]
+    now=$((now+50))
+    PATH=/missing
+    __bb_seen=0
+    __bb_sync
+    [[ $__bb_event == sleep && $__bb_nap == 1 && $__bb_energy == 90 ]]
+    __bb_record pat
+    [[ $__bb_event == purr && $__bb_bond == 3 && $__bb_pat == "$((now-50))" ]]
+    for i in {1..10}; do __bb_record pat; done
+    [[ $(<"$__bb_file") == "$now 60 90 3 $((now-50)) 0 purr" && ! -s $__bb_file.lock ]]
+)
+
+# Recover a staged snapshot left behind if a writer died after truncation.
+(
+    __bb_file=$HOME/recovery __bb_seen=0
+    : > "$__bb_file"
+    printf 'BB1 99999999\nSTATE %s 60 80 3 %s 0 pat\n' "$now" "$now" > "$__bb_file.lock"
+    __bb_sync
+    [[ $__bb_bond == 3 && $__bb_event == pat ]]
+    __bb_record feed
+    [[ $(<"$__bb_file") == "$now 85 80 8 $now 0 feed" && ! -s $__bb_file.lock ]]
+)
+
+# Refuse unsafe files without modifying them.
+(
+    __bb_file=$HOME/blocked __bb_seen=0
+    printf 'untouched\n' > "$HOME/other"
+    ln -s "$HOME/other" "$__bb_file.lock"
+    if __bb_record pat; then exit 1; fi
+    [[ ! -e $__bb_file && $(<"$HOME/other") == untouched ]]
+    __bb_file=$HOME/other
+    if __bb_record pat; then exit 1; fi
+    [[ $(<"$HOME/other") == untouched ]]
 )
 
 # Multiple shells must not collect the same pat twice.
@@ -112,8 +181,17 @@ for i in {1..8}; do
     pids+=("$!")
 done
 for id in "${pids[@]}"; do wait "$id"; done
-(( $(wc -l < "$BASHBUDDY_FILE") == 9 ))
+(( $(wc -l < "$BASHBUDDY_FILE") == 1 ))
 [[ $(bash ./mochi.sh status) == *'Bond 3 '* ]]
+# Concurrent actions that all count must not lose updates.
+printf '%s\n' "$now 60 80 0 0 0" > "$BASHBUDDY_FILE"
+pids=()
+for i in {1..8}; do
+    ( __bb_file=$BASHBUDDY_FILE; __bb_record five ) &
+    pids+=("$!")
+done
+for id in "${pids[@]}"; do wait "$id"; done
+[[ $(<"$BASHBUDDY_FILE") == "$now 28 0 32 0 0 five" && ! -s $BASHBUDDY_FILE.lock ]]
 # Save data is never interpreted as shell code.
 printf '%s\n' '5 $(touch bad) 2 3 4 5' > "$BASHBUDDY_FILE"
 if bash ./mochi.sh status 2>/dev/null; then exit 1; fi
